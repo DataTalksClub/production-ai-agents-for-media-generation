@@ -52,7 +52,7 @@ Media agents are an engineering problem, not a prompting problem. In this course
 ## What You'll Learn
 
 * How to run image, video and audio models as Jobs and Endpoints on serverless GPUs, without managing a cluster
-* How to give agents GPU models as tools (MCP) and build generate → evaluate → regenerate loops
+* How to give agents GPU models as tools and build generate → evaluate → regenerate loops
 * How to fan out batch workloads on spot GPUs, handle failures and report cost per asset
 * How to add evals, tracing and SLOs so you can say what a media agent costs and when it is good enough to ship
 * Optional: how to fine-tune a LoRA for a consistent style and keep it only if it passes a regression gate
@@ -113,10 +113,10 @@ Mon 16 - Sun 29 Nov 2026 (two weeks)
 
 Mon 30 Nov - Sun 6 Dec 2026
 
-* The agent loop from scratch
-* GPU models as typed tools over MCP
-* Long-running tools
-* Planner / generator / reviewer
+* A media agent with PydanticAI and GPU models as tools
+* Starting and stopping GPUs from the agent
+* Long-running Jobs as tools
+* Reviewing images before the video
 * **Homework 2: Media Agent** (a 10-second ad plus an execution trace), due Mon 7 Dec
 
 ### [Module 3: Batch Media Generation at Scale](/03-batch-media-generation-at-scale)

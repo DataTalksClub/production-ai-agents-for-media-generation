@@ -1,220 +1,353 @@
 ---
+video_url: ""
 prev_url: 04-long-running-tools.md
 next_url: ../03-batch-media-generation-at-scale/01-batch-jobs.md
 ---
-# 2.5 Planner, Generator, Reviewer: the Judge Loop
 
-The first keyframe for a lamp ad shows the person and the desk, but the lamp is cut off at the edge. An agent that accepts its first output would now pay for a 5-second video of the wrong thing. In this lesson we write a versioned rubric from the brief, then build a loop that judges each keyframe against it and regenerates instead of accepting the first output, and that stops cleanly, before the GPU call, when it can't pass. You're done when the judge returns `RETRY` on the fixture, the loop recovers to `PASS`, and every judge event in `events.jsonl` carries the rubric version. Also check: the judge passes the good fixture, and a scripted over-budget request makes no GPU call.
+# 2.5 Reviewing Images Before the Video
 
-Before you start: complete the **Setup** section of the [module README](../02-multi-agent-media-workflows/README.md) once.
+A keyframe takes seconds on a running Sana Endpoint. A video Job takes about 20 minutes. So the cheap place to catch a bad result is the image: in this lesson a separate reviewer agent checks every keyframe against the brief, the agent regenerates it until it passes, and only then starts the video. At the end, the reviewer looks at the video too, and we add up what the ad cost.
 
-Code: [`code/nb-judge.ipynb`](code/nb-judge.ipynb) to write the rubric and try the judge on two fixtures; [`code/review_loop.py`](code/review_loop.py), the end-to-end loop that Homework 2 builds. Rubric and fixtures in [`assets/`](assets/). Everything in "Break it on purpose" runs offline with `--fake`.
+We continue in the same notebook as in 2.4.
 
-Cost of the live run: judge tokens, up to 3 Sana keyframes, one video. Our run: $[measure] marginal, $[measure] session spend [calc: metrics.json × rates on the run day].
+## Why a separate reviewer
 
-## Roles: planner, generator, reviewer
+In 2.2 the agent checked its own image with `view_image`. That's the same model that wrote the prompt, grading its own work. And the image from that lesson showed a desk lamp, a window and a laptop, but no person. Without a check, that image would now go into a 20-minute video Job.
 
-```mermaid
-flowchart LR
-    B[brief.yaml] --> P[Planner: Brief to Plan]
-    P --> G[Generator: generate_image]
-    G --> C{Checks: file, size}
-    C --> J[Reviewer: judge vs rubric]
-    J -- RETRY + fix --> G
-    J -- WEAK --> S1[stop: weak]
-    J -- PASS --> V[Generator: generate_video]
-    V --> D{Checks: duration}
-    D --> E[done]
-```
+So we give the check to a second agent, with its own instructions and one job: compare the image with the brief.
 
-An agent that plans, generates and grades its own work tends to pass itself. So three roles with typed handoffs:
+## The brief and the review
 
-- **Planner:** `Brief` → `Plan` (2.2). A typed call in a fixed stage.
-- **Generator:** the only role that chooses tools: `generate_image` and `generate_video`.
-- **Reviewer:** a separate judge call, with its own prompt and its own vision model.
-
-The stages are fixed in code; this is the hybrid from 2.1. "One agent or two" below compares it with a second agent doing the review.
-
-## Rubric v1: criteria from the brief
-
-"Is it good?" has no answer without criteria. [`assets/rubric.yaml`](assets/rubric.yaml) has 3 to 5 of them, and each one reads a **field** of the brief, not the text of one brief:
-
-```yaml
-  - id: must_show
-    brief_field: must_show
-    question: Is every item in must_show clearly visible?
-    must_have: true
-    scope: keyframe
-    pass_example: all listed items are in frame and recognisable
-    fail_example: one item is missing, cut off or hidden
-```
-
-So the same rubric judges the lesson brief, the Homework 2 brief and, in Module 3, each record mapped to `Brief`. Each criterion has a pass and a fail example, a score anchor (0, 0.5 or 1), `must_have`, and a scope:
-
-- `keyframe`: the judge decides from the image.
-- `video_only` (the action happens in the clip): the judge never sees the video. You check it by watching the video once.
-
-The rubric has a `version`. Change a criterion, bump it: every verdict in the trace says which rubric made it. How far to trust the rubric is 4.1, where you compare its verdicts with human labels.
-
-## Typed judge output: PASS, RETRY, WEAK
-
-Free-text feedback can't drive a loop, and valid JSON can still hold an inconsistent decision ("all criteria fail, verdict PASS"). So the judge model returns scores, reasons and a fix, and **code** decides the verdict:
+First, the brief. It says what must be in the ad and what must not:
 
 ```python
-def map_verdict(reply: JudgeReply, rubric: Rubric, judge_model: str) -> Verdict:
-    """Can't assess a keyframe criterion -> WEAK; a must-have below 1 -> RETRY; else PASS."""
-    keyframe = {c.id: c for c in rubric.criteria if c.scope == "keyframe"}
-    results = [r for r in reply.criteria if r.id in keyframe]
-    if len(results) < len(keyframe) or not all(r.assessable for r in results):
-        verdict = "WEAK"
-    elif any(keyframe[r.id].must_have and r.score < 1 for r in results):
-        verdict = "RETRY"
-    else:
-        verdict = "PASS"
+brief = """
+Idea: a desk lamp, a person working from home, dusk
+Must show: the desk lamp, the person, the desk
+Must not show: real brand names, logos, readable text
+""".strip()
 ```
 
-| Verdict | Means | The loop |
-| --- | --- | --- |
-| `PASS` | All keyframe criteria met | Opens the video gate. It means "allowed to generate the video", not "the video meets the brief" |
-| `RETRY` | A must-have criterion fails | New keyframe with the judge's fix (new seed, a prompt suffix). Counts as an attempt |
-| `WEAK` | A criterion can't be judged from the keyframe | Stop for review; keep the keyframe and reasons. Never reaches the video |
-
-## When the judge reply doesn't parse
-
-A vision model sometimes answers in prose or breaks the JSON. The judge call uses `output_type=str` and parses the reply itself, so you can see this happen. An unparseable reply is re-asked up to `JUDGE_PARSE_RETRIES = 2` times [proposed: one format slip plus one more; a third failure points to the prompt or the model]. Those are judge calls, not attempts. Still unparseable: stop with `judge_unparseable`. It never counts as `PASS`.
-
-## Attempt caps and the budget guard
-
-How do you stop an agent from regenerating bad results and burning GPU credits? Three guards, all checked before the paid call:
+The reviewer doesn't answer in free text. It returns a `Review`: a verdict our code can act on, the problems it found, and a fix for the prompt:
 
 ```python
-# Caps live in code, not in the prompt
-KEYFRAME_ATTEMPTS = 3
-VIDEO_ATTEMPTS = 2
+from pydantic import BaseModel
+
+class Review(BaseModel):
+    verdict: Literal['PASS', 'RETRY']
+    problems: list[str]
+    fix: str
 ```
 
-- **Attempt caps:** 3 keyframes, 2 videos [proposed: the video cap matches the Homework 2 limit]. At the cap without `PASS`: `attempts_exhausted`, no video.
-- **A retry must change the spec.** An unchanged retry would be a cache hit (2.2) and the same image would get the same verdict:
+Now the reviewer. Same model, its own instructions, and `output_type=Review`:
 
 ```python
-            if (prompt, seed) == last_spec:  # the same spec again would be a cache hit
-                return stop("unchanged_retry")
+reviewer = Agent(
+    model=model,
+    name='reviewer',
+    output_type=Review,
+    instructions=f"""
+You review images for a video ad. Compare the image with the brief:
+
+{brief}
+
+PASS only if everything in "Must show" is clearly visible and nothing
+from "Must not show" is in the image. Otherwise RETRY: list the problems
+and say how to change the image prompt to fix them.
+""".strip(),
+)
 ```
 
-- **Budget guard:** before each paid generation, reserve its estimated cost (`rate × t_gen` from your measurement); after it, settle the real cost. Not enough left: `budget_exhausted`, before the GPU call. The state lives in `budget.json` in the run folder, so a resumed run keeps its reservations. It's an application guard, not a billing ceiling: Nebius bills what the Endpoint runs, whatever this file says.
+## Try it on a bad image
 
-```python
-            estimate = gpu_cost(image_gpu_price, keyframe_s)
-            if not guard.reserve("keyframe", estimate):
-                return stop("budget_exhausted")
-```
-
-`UsageLimits` (2.1) caps the LLM side; this caps the GPU side. Session spend (Endpoint startup, readiness wait, idle time, teardown) is a separate number, reported next to the marginal cost per video and never added to it.
-
-## Runtime gates
-
-A judge call on a missing or wrong-size file wastes tokens. Deterministic checks run first; the judge runs only on a keyframe that passed them:
-
-| Check | Who | Covers | Doesn't cover |
-| --- | --- | --- | --- |
-| Deterministic | Code | File exists, 832×480; after the video, its duration (with `ffprobe`) | Content |
-| Image judgement | Vision model | Keyframe vs brief | Motion, temporal artifacts |
-| Human playback | You | The final video, one sentence | Scale; not in any metric |
-
-The video gate is a runtime gate too. The `generate_video` tool doesn't exist for the model until a keyframe gets `PASS`, and disappears again at the video cap:
-
-```python
-async def video_gate(ctx: RunContext[VideoDeps], tool_def: ToolDefinition) -> ToolDefinition | None:
-    """generate_video exists for the model only after PASS and under the video cap."""
-    tickets = list((ctx.deps.store.folder / "tickets").glob("*.json"))
-    if ctx.deps.video_gate_open and len(tickets) < VIDEO_ATTEMPTS:
-        return tool_def
-    return None
-```
-
-A cheap image-text similarity score between the checks and the judge is a third layer; it's in 4.1.
-
-## Prove the judge with two fixtures
-
-A live run may pass on the first attempt and never exercise the loop. And a judge that always says `RETRY` would pass a test that only uses a bad keyframe. So two fixtures, each with its expected verdict in a label file: [`assets/fixtures/`](assets/fixtures/).
-
-- `bad_keyframe.png`: breaks `must_show` on purpose. Expected `RETRY`.
-- `good_keyframe.png`: meets the brief. Expected `PASS`.
-
-A hand-written label can be wrong too: look at each image and check that the label matches what is visibly there before you trust it. `nb-judge.ipynb` shows both images next to their verdicts. With the pinned judge model, our run: bad [measure: 5 of 5 `RETRY`], good [measure: 5 of 5 `PASS`].
-
-Then the loop with the bad fixture as attempt 1:
+We saved the image from 2.2 without a person: [`assets/no-person.png`](assets/no-person.png).
 
 ```bash
-cd 02-multi-agent-media-workflows/code
-uv run python review_loop.py --fake --fixture ../assets/fixtures/bad_keyframe.png
+wget https://raw.githubusercontent.com/DataTalksClub/production-ai-agents-for-media-generation/main/02-multi-agent-media-workflows/assets/no-person.png
 ```
 
-```text
-Attempt 1: RETRY ['scripted: a must_show item is missing']
-Attempt 2: PASS []
-Stop: done. Trace: runs/02-multi-agent-media-workflows/<run_id>/events.jsonl
+<!-- TODO: add assets/no-person.png, the 2.2 image without a person (qwen_20261126-184847_ezg.png) -->
+
+```python
+review_result = await reviewer.run([
+    'Review this image.',
+    BinaryContent(data=Path('no-person.png').read_bytes(), media_type='image/png'),
+])
+review_result.output
 ```
 
-## Break it on purpose
+<!-- TODO live run: replace with the real output -->
 
-The stop paths are what protects your credits, and a happy-path run never takes them. `--fault` injects one failure into the scripted run:
-
-```bash
-uv run python review_loop.py --fake --fault always-retry
+```
+Review(verdict='RETRY', problems=['No person is visible in the image'], fix='Add "a person sitting at the desk, working on a laptop" to the prompt')
 ```
 
-| `--fault` | Injected | Stop reason | GPU image calls | Videos |
-| --- | --- | --- | --- | --- |
-| `always-retry` | The judge says `RETRY` every time | `attempts_exhausted` | 3 | 0 |
-| `weak` | A criterion can't be assessed | `weak` | 1 | 0 |
-| `tight-budget` | A budget below one keyframe [illustrative prices] | `budget_exhausted` | 0 | 0 |
-| `unparseable` | The judge answers in prose, 3 times | `judge_unparseable` | 1 | 0 |
-| `unchanged-retry` | `RETRY` with a fix that changes nothing | `unchanged_retry` | 1 | 0 |
+The reviewer saw what the agent missed. Try it on an image you like too: it should say `PASS`. A reviewer that says `RETRY` to everything would also pass the first test.
 
-Each run ends with one `run_end` event carrying its stop reason. These traces are the offline failure checklist in Homework 2: no credits needed.
+## The reviewer as a tool
 
-## Metrics per run: judge tokens and cost per verdict
+The media agent calls the reviewer through a tool, like any other tool. An agent that calls another agent from a tool is the [agent delegation](https://pydantic.dev/docs/ai/guides/multi-agent-applications/) pattern in PydanticAI. We pass `usage=ctx.usage`, so the reviewer's tokens are counted in the media agent's run:
 
-`metrics.json`, next to `events.jsonl`, adds up the trace:
+```python
+from pydantic_ai import RunContext
 
-- `accept_rate`: keyframes with `PASS` ÷ keyframes judged. Fixture runs are flagged `fixture_run` and left out.
-- `rejected_share`: generation time of keyframes without `PASS` ÷ generation time of all GPU work in the run.
-- `judge_calls` and `cost_by_step.judge`: what the reviewer costs. A judge call writes one `judge` event, with its tokens, and no `model_request` event, so its tokens are charged once.
-- `marginal_cost_usd`: the sum of `cost_usd` over the run, split in `cost_by_step`.
+reviews = []  # (image path, review), in order
 
-Our live run: [measure: attempts, accept rate, judge tokens and cost per verdict, cost by step].
-
-## One agent or two: read the handoff
-
-The module title promises multi-agent. Here's what a second agent adds, with no new GPU calls: the planner gets a tool, `ask_reviewer`, that runs the judge as a separate agent and returns a typed `Verdict`.
-
-```bash
-uv run python review_loop.py --two-agents
+async def review_image(ctx: RunContext[None], path: str) -> Review:
+    """
+    Check an image against the brief before making a video from it.
+    Returns PASS, or RETRY with the problems and a fix for the prompt.
+    """
+    result = await reviewer.run(
+        [
+            'Review this image.',
+            BinaryContent(data=Path(path).read_bytes(), media_type='image/png'),
+        ],
+        usage=ctx.usage,
+    )
+    reviews.append((path, result.output))
+    return result.output
 ```
 
-```text
-Two agents: 3 planner requests, 2 handoffs, 2 judge calls.
+There's a problem: nothing stops the agent from regenerating forever, or from skipping the review and submitting the video anyway. We could ask for that in the instructions, but the video is the expensive step, so we enforce it in code.
+
+First, a cap on attempts. `review_image` counts the reviews and stops after three:
+
+```python
+MAX_ATTEMPTS = 3
+
+async def review_image(ctx: RunContext[None], path: str) -> Review | str:
+    """
+    Check an image against the brief before making a video from it.
+    Returns PASS, or RETRY with the problems and a fix for the prompt.
+    """
+    if len(reviews) >= MAX_ATTEMPTS:
+        return 'Stop: no attempts left. Tell the user the image did not pass the review.'
+
+    result = await reviewer.run(
+        [
+            'Review this image.',
+            BinaryContent(data=Path(path).read_bytes(), media_type='image/png'),
+        ],
+        usage=ctx.usage,
+    )
+    reviews.append((path, result.output))
+    return result.output
 ```
 
-In the trace, find the handoff: a `tool_call` named `ask_reviewer`, then the reviewer's `judge` event, then the planner's next request. Compared with the single loop, each verdict costs one more planner request and one tool call. One scripted run shows the extra calls; it can't show a quality difference.
+Second, the video tool only accepts an image that just passed the review, and makes one video per run:
 
-## Also try: human approval before the video
+```python
+MAX_VIDEOS = 1
+videos = []
 
-Video is the most expensive step. `--approve-video` makes the video tool ask a person first: the tool raises `ApprovalRequired`, the run ends with `DeferredToolRequests`, and you see the `PASS` keyframe and answer yes or no. It's the same mechanism as 2.4, with a person instead of a poller. A "no" ends the run with `video_denied` and no video request.
+def submit_video_job(prompt: str, image_path: str) -> str:
+    """
+    Start a Serverless Job that animates the image into a 5-second video.
+    The image must have passed review_image. Returns the Job ID right away:
+    the video takes about 20 minutes. Don't wait for it.
+    """
+    if not reviews:
+        return 'Not submitted: review the image first.'
+    last_path, last_review = reviews[-1]
+    if last_path != image_path or last_review.verdict != 'PASS':
+        return 'Not submitted: this image has not passed review_image.'
+    if len(videos) >= MAX_VIDEOS:
+        return 'Not submitted: one video per run. Ask the user before making another one.'
 
-```bash
-uv run python review_loop.py --approve-video --image-gpu-price <USD/h> --video-gpu-price <USD/h>
+    job_id = jobs.submit('video', prompt, image_path)
+    videos.append(job_id)
+    return job_id
 ```
 
-## Notes
+The instructions now describe the loop. The order matters: all the reviewing happens on images, the image Endpoint stops, and only then the video starts:
 
-- The judge model is pinned in `models.py` (`JUDGE`): [verify: T9, the Token Factory vision model and its price].
-- Judge calibration against human labels, a pairwise judge and video-level evals: 4.1.
-- Prompt injection through brief fields: 4.4.
+```python
+media_instructions = """
+You help user create a video advertisement based on the idea they give you.
 
-Next: Module 3, [3.1 Batch Generation with Serverless Jobs](../03-batch-media-generation-at-scale/01-batch-jobs.md), runs this loop over many briefs.
+1. Start the image endpoint.
+2. Generate an image and check it with review_image.
+   On RETRY, generate a new image with the fix and review it again.
+3. When an image gets PASS, stop the image endpoint.
+4. Start the video with submit_video_job, using the image that passed.
+   It takes about 20 minutes. Don't wait: tell the user the Job ID and finish.
+
+When you get a message that the Job has finished, check it with check_job.
+""".strip()
+
+media_agent = Agent(
+    model=model,
+    tools=[
+        start_endpoint,
+        stop_endpoint,
+        sana_generator.generate_image_tool,
+        review_image,
+        submit_video_job,
+        check_job,
+        resubmit_job,
+        cancel_job,
+    ],
+    instructions=media_instructions
+)
+```
+
+## The full run
+
+To see the loop recover, we start from the bad image: we ask the agent to review `no-person.png` first, as if it were its first attempt.
+
+```python
+reviews.clear()
+videos.clear()
+
+result = await run_media_agent(
+    f'{brief}\n\nI already have a first image: no-person.png. Review it first.'
+)
+print(result.output)
+```
+
+<!-- TODO live run: replace with the real output -->
+
+```
+TOOL CALL (media_agent): start_endpoint({"name": "image"})
+TOOL CALL (media_agent): review_image({"path": "no-person.png"})
+TOOL CALL (media_agent): generate_image_tool({"prompt": "... a person sitting at the desk ..."})
+TOOL CALL (media_agent): review_image({"path": "out/quickstart/qwen_....png"})
+TOOL CALL (media_agent): stop_endpoint({"name": "image"})
+TOOL CALL (media_agent): submit_video_job({"prompt": "...", "image_path": "out/quickstart/qwen_....png"})
+```
+
+```python
+for path, review in reviews:
+    print(path, review.verdict, review.problems)
+```
+
+The first image got `RETRY`, the agent fixed the prompt, the second one got `PASS`, and only then did a video Job start. The image loop took about a minute. The video Job takes about 20:
+
+```python
+first_result = result
+job_id = videos[-1]
+jobs.wait(job_id, poll_s=60)
+
+result = await media_agent.run(
+    f'Job {job_id} has finished.',
+    message_history=first_result.all_messages(),
+    event_stream_handler=callback,
+)
+print(result.output)
+```
+
+## Reviewing the video
+
+The keyframe passed, but the video can still go wrong: nothing moves, the person changes shape, or text appears halfway through. So the reviewer looks at the video too.
+
+Our model can't take a video as input: PydanticAI lists video as unsupported for `OpenAIChatModel`, the class we use for Token Factory ([PydanticAI: input](https://pydantic.dev/docs/ai/core-concepts/input/)). It can take images, so we send it frames: the first, at one third, at two thirds and the last. We cut them with `ffmpeg`:
+
+```python
+import subprocess
+
+def video_frames(path: str, count: int = 4) -> list[bytes]:
+    duration = float(subprocess.run(
+        ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+        capture_output=True, text=True, check=True,
+    ).stdout)
+
+    frames = []
+    for i in range(count):
+        t = duration * 0.98 * i / (count - 1)  # 0.98: the very last moment may have no frame
+        png = subprocess.run(
+            ['ffmpeg', '-v', 'error', '-ss', str(t), '-i', path,
+             '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', '-'],
+            capture_output=True, check=True,
+        ).stdout
+        frames.append(png)
+    return frames
+```
+
+The video reviewer has its own checklist, for things that only show up over time:
+
+```python
+video_reviewer = Agent(
+    model=model,
+    name='video_reviewer',
+    output_type=Review,
+    instructions=f"""
+You review a short video ad from 4 frames in time order: the start,
+one third, two thirds and the end. The brief:
+
+{brief}
+
+PASS only if:
+- something happens between the first and the last frame: the scene isn't frozen
+- everything in "Must show" stays in frame and keeps its shape
+- nothing from "Must not show" appears in any frame
+
+Otherwise RETRY and list the problems.
+""".strip(),
+)
+```
+
+We run it from our code, not as a tool of the media agent. A `RETRY` on the video shouldn't send the agent back to work: another video is another 20 minutes, so a person decides.
+
+```python
+video_path = jobs.download(job_id)
+frames = [BinaryContent(data=png, media_type='image/png') for png in video_frames(video_path)]
+
+video_result = await video_reviewer.run(['Review this video.', *frames])
+video_result.output
+```
+
+<!-- TODO live run: replace with the real output -->
+
+```
+Review(verdict='PASS', problems=[], fix='')
+```
+
+To check that it can say `RETRY`, give it a video where nothing moves: the first frame four times.
+
+```python
+frozen = [frames[0]] * 4
+(await video_reviewer.run(['Review this video.', *frozen])).output
+```
+
+Four frames don't show everything: flicker, jerky motion or a glitch between two frames slip through. So watch the video once yourself. Evaluating videos properly is part of Module 4.
+
+## What the ad cost
+
+`serverless.py` recorded every GPU use, the same way as in [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md): price per hour × seconds. For the video Job, it also splits the time into `start + load`, the startup and model load, and `generation`:
+
+```python
+print_costs()
+```
+
+The LLM calls are paid per token. `result.usage()` counts the media agent and the image reviewer, because we passed `usage=ctx.usage`. The video reviewer ran on its own, so we add its run too. Take the prices for your model from the [Token Factory pricing](https://nebius.com/prices-ai-studio):
+
+```python
+LLM_PRICE_IN = ...   # USD per 1M input tokens
+LLM_PRICE_OUT = ...  # USD per 1M output tokens
+
+runs = [first_result, result, video_result]
+input_tokens = sum(r.usage().input_tokens for r in runs)
+output_tokens = sum(r.usage().output_tokens for r in runs)
+llm_usd = (input_tokens * LLM_PRICE_IN + output_tokens * LLM_PRICE_OUT) / 1_000_000
+print(f'LLM: {input_tokens} in, {output_tokens} out, ${llm_usd:.3f}')
+```
+
+<!-- TODO live run: replace with the real output and the numbers below -->
+
+```
+GPU use                 running, s  start + load, s  generation, s      USD
+sana endpoint                  ...                -              -      ...
+video job ......               ...              ...            ...      ...
+total                                                                   ...
+```
+
+Look at the video Job. Most of its time is `start + load`: starting the VM and downloading 126 GB of weights. The generation itself is a minute or so. With the [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md) numbers (158 s startup, 1046 s load, 77 s per clip, H100 at $2.07 per hour spot), one video Job is about $0.74, and $0.69 of it is the fixed cost F. The same Wan 2.2 clip costs $0.20 from fal (1.5).
+
+So a Job per video is the most expensive way to make one video. That's fine for one ad. For many, the fixed part has to be shared: one Job that makes many videos, or an Endpoint that stays warm while there's work. That's Module 3.
+
+And the reviewer: each `RETRY` on an image cost a few seconds of the image Endpoint and one LLM call. Each bad video it prevented would have cost a whole Job.
 
 <!-- nav:start -->
-[← Previous: 2.4 Long-running Tools: Submit, Poll, Resume](04-long-running-tools.md) · [Next: 3.1 Batch Generation with Serverless Jobs →](../03-batch-media-generation-at-scale/01-batch-jobs.md)
+[← Previous: 2.4 Long-running Jobs as Tools](04-long-running-tools.md) · [Next: 3.1 Batch Generation with Serverless Jobs →](../03-batch-media-generation-at-scale/01-batch-jobs.md)
 <!-- nav:end -->

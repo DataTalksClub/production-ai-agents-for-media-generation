@@ -1,243 +1,280 @@
 ---
+video_url: ""
 prev_url: 03-gpu-tools.md
 next_url: 05-judge-loop.md
 ---
-# 2.4 Long-running Tools: Submit, Poll, Resume
 
-You have a keyframe for a lamp ad and want a 5-second clip from it. Image-to-video takes minutes, not seconds, and the agent that asked for it can crash, be killed or time out while it renders. Restart it naively and it submits the video again: you pay for two. In this lesson we turn video generation into a long-running tool: it submits, writes a ticket, ends the agent run, and our code polls and resumes the run when the video is ready. You're done when you kill the agent while the video is pending, resume it with the run ID, and the trace shows one video generation.
+# 2.4 Long-running Jobs as Tools
 
-Before you start: complete the **Setup** section of the [module README](../02-multi-agent-media-workflows/README.md) once.
+In 2.3 a Job made one image and stopped by itself, but the agent waited for it. Now we move the video to a Job. A video Job runs for about 20 minutes, so the agent starts it and doesn't wait: our code waits instead, and gives the result back to the agent when the Job is done.
 
-Code: [`code/video_tool.py`](code/video_tool.py), one file with the deferred video tool, the ticket and a `resume` command. Everything in "Break it on purpose" runs offline with `--fake`: a scripted model and a placeholder Videos API that keeps "rendering" while the agent is dead.
+We continue in the same notebook as in 2.3.
 
-Cost of the live run: the [Wan2.2-I2V-A14B](https://github.com/nebius/serverless-ai-cookbook/blob/main/templates/endpoint-wan22-i2v-a14b/README.md) Endpoint on a preemptible H100, plus one video. Our run: startup [measure], `t_gen` [measure] per video, $[measure] [calc: metrics.json × rate on the run day]. Stop the Endpoint at the end.
+## Why a video Job takes so long
 
-## Why a blocking tool call fails
+In [1.4](../01-consistent-media-generation-on-serverless-gpus/04-serving-vs-batch.md#watch-it), the Wan2.2 model took 1046 s to load in a Job, and then 77.7 s per clip on an H100. Loading is mostly downloading the weights, and every new Job does it again. So one video Job is about 20 minutes.
 
-One video takes minutes [measure]. A tool that waits for it inside the call hits the tool timeout, and PydanticAI treats a timeout as a retryable failure (2.2): the retry submits a second video while the first still renders. Raising the timeout to minutes only moves the problem: now the whole agent sits on an open call, and a crash in those minutes loses track of the video.
+## The first attempt: a tool that waits
 
-So a long call becomes two: submit now, collect the result later.
-
-## Submit, defer, poll, resume
-
-PydanticAI has a mechanism for exactly this, [deferred tools](https://pydantic.dev/docs/ai/tools-toolsets/deferred-tools/). A tool raises `CallDeferred`; the run ends with `DeferredToolRequests` instead of an answer; later, a new run continues the conversation with `DeferredToolResults`.
-
-```mermaid
-sequenceDiagram
-    participant A as Agent run
-    participant T as generate_video
-    participant E as Wan2.2 Endpoint
-    participant C as Our code
-    A->>T: tool call
-    T->>T: ticket: intent
-    T->>E: POST /v1/videos
-    T->>T: ticket: pending (video_id)
-    T-->>A: CallDeferred
-    A-->>C: run ends: DeferredToolRequests (messages.json saved)
-    loop every poll_s, until max_wait_s
-        C->>E: GET /v1/videos/{video_id}
-    end
-    C->>E: GET .../content, copy to bucket, DELETE
-    C->>C: ticket: completed
-    C->>A: new run with DeferredToolResults
-    A-->>C: final answer with the video URI
-```
-
-The tool, in short: hash the spec, look up the ticket, submit if there is none, then defer:
+The obvious tool is the one from 2.3, with a video:
 
 ```python
-    if ticket is None:
-        stamp = now()
-        ticket = Ticket(
-            spec_hash=key,
-            run_id=deps.tracer.run_id,
-            tool_call_id=ctx.tool_call_id,
-            deployment_id=deps.videos.workload_id,
-            created_at=stamp,
-            updated_at=stamp,
-        )
-        submit(ticket, deps, motion_prompt, keyframe, seed)
-    else:
-        ticket.tool_call_id = ctx.tool_call_id  # a new call now waits for the same request
-        ticket.save(deps.store.folder)
-        if ticket.state in ("intent", "unknown"):
-            reconcile(ticket, deps)
-    deps.tracer.emit("tool_call", "generate_video", request_id=ticket.request_id, **event)
-    raise CallDeferred(metadata={"spec_hash": key})
+def generate_video_job(prompt: str, image_path: str) -> str:
+    """
+    Animate an image into a 5-second video in a Serverless Job and return the path.
+    The image becomes the first frame.
+    """
+    job_id = jobs.submit('video', prompt, image_path)
+    jobs.wait(job_id)
+    return jobs.download(job_id)
 ```
 
-`drive()` runs the agent, and while the run ends with deferred calls, it answers them from the tickets and starts the next run. Waiting costs no LLM turns, and no tool call stays open while the video renders. Polling has a deadline, `max_wait_s`: past it, the ticket stays `pending` and the run stops with `poll_timeout`. `video_tool.py resume <run_id>` continues later; to give up instead, delete the video on the Endpoint (`DELETE /v1/videos/{video_id}`).
+There's a problem. The agent calls this tool and stays inside it for 20 minutes. The cell runs all that time, and if the kernel restarts, the laptop goes to sleep or the connection drops, the agent run is gone. The Job isn't: it keeps running on its GPU and writes the video to the bucket. But the agent has lost track of it, and if we just run the agent again, it submits a second video and we pay twice.
 
-Default deadline: 1200 s live [proposed: 2 × the measured p95 of submit → `completed`, [measure]], 10 s with `--fake`.
+## Submit now, check later
 
-## The Videos API on the Wan2.2 Endpoint
-
-The template serves video through the vLLM-Omni [Videos API](https://docs.vllm.ai/projects/vllm-omni/en/stable/serving/videos_api/), an OpenAI-style async API:
-
-| Route | What it does |
-| --- | --- |
-| `POST /v1/videos` | Submit: multipart form with `prompt`, the keyframe as `input_reference`, size, frames, seed, and `user` |
-| `GET /v1/videos/{video_id}` | Status: `queued`, `in_progress`, `completed` |
-| `GET /v1/videos/{video_id}/content` | Download the MP4 once `completed` |
-| `DELETE /v1/videos/{video_id}` | Delete the job and its stored output |
-| `GET /v1/videos` | List stored videos: used to reconcile |
-
-`VideosAPI` in `video_tool.py` wraps the five calls. The failure status name and the list response shape on the template's pinned image (`vllm/vllm-omni:v0.24.0`): [verify]. The code treats any status other than `queued`, `in_progress` and `completed` as a failure and logs it.
-
-Every video is deleted from the Endpoint right after its copy to the run folder (and bucket): the Endpoint's storage isn't where results live.
-
-## The IDs that survive a restart
-
-After a restart, one ID can't tell you where to look:
-
-- **Endpoint ID** (`deployment_id`): which server.
-- **`video_id`** (`request_id`): which request on that server.
-- **Tool call ID** (`tool_call_id`): which pending call in the conversation waits for this video, so a resume hands the result to the right call.
-- **Course run ID** (`run_id`): stays the same across pause and resume. PydanticAI gives every resumed run a new run ID of its own; the trace records it as `framework_run_id` but doesn't key on it.
-
-## The ticket and its states
-
-The agent's memory dies with the process. The ticket doesn't: `tickets/<spec_hash>.json` in the run folder.
+So we split the tool in two. One starts the Job and returns its ID right away:
 
 ```python
-class Ticket(BaseModel):
-    """tickets/<spec_hash>.json in the run folder."""
-
-    spec_hash: str
-    run_id: str  # the course run ID, the same before and after a resume
-    tool_call_id: str | None  # the tool call that waits for this video
-    backend: Literal["endpoint", "job"] = "endpoint"
-    deployment_id: str  # which server: the Endpoint ID
-    request_id: str | None = None  # which request: the video_id
-    state: Literal["intent", "pending", "completed", "failed", "unknown"] = "intent"
+def submit_video_job(prompt: str, image_path: str) -> str:
+    """
+    Start a Serverless Job that animates the image into a 5-second video.
+    The image becomes the first frame. Returns the Job ID right away:
+    the video takes about 20 minutes. Don't wait for it.
+    """
+    return jobs.submit('video', prompt, image_path)
 ```
 
-```mermaid
-stateDiagram-v2
-    [*] --> intent: before submit
-    intent --> pending: video_id saved
-    intent --> unknown: reconcile finds nothing
-    pending --> completed: copied to the bucket
-    pending --> failed: Endpoint reports failure
-    pending --> unknown: Endpoint lost the request
-    unknown --> pending: reconcile finds it
-```
-
-Two writes matter: `intent` **before** the submit, and `video_id` **right after** it returns:
+The other checks a Job and returns the video when it's done:
 
 ```python
-def submit(ticket: Ticket, deps: VideoDeps, motion_prompt: str, keyframe: Path, seed: int) -> None:
-    """intent -> submit -> pending. The request_id is saved right after the submit returns."""
-    ticket.save(deps.store.folder)
-    ticket_event(deps, ticket, "intent")
-    maybe_kill("after-intent")
-    params = {**WAN_I2V.params, "seed": seed}
-    video = deps.videos.create(
-        motion_prompt, keyframe.read_bytes(), user=ticket.spec_hash, params=params
-    )
-    ticket.submit_attempts += 1
-    maybe_kill("after-submit")
-    ticket.request_id, ticket.state = video["id"], "pending"
-    ticket.save(deps.store.folder)
-    ticket_event(deps, ticket, "pending")
+def check_job(job_id: str) -> str:
+    """
+    Check a video Job. Returns its state, and the video path when it's done.
+    """
+    state = jobs.status(job_id)
+    if state == 'COMPLETED':
+        return f'COMPLETED: {jobs.download(job_id)}'
+    return state
 ```
 
-The spec hash is sent as the request's `user` field. That's what lets us find a request whose `video_id` we never saved.
-
-## Three cases on resume
-
-"Retry" means three different things here, and only one of them is safe to automate:
-
-| Ticket on resume | What the code does | Possible extra cost |
-| --- | --- | --- |
-| `completed` | Reuse the asset in the bucket | None |
-| `pending` (`video_id` saved) | Poll it. Never submit | None |
-| `intent` or `unknown` | List the Endpoint's videos and match the spec hash. Found: `pending`. Not found: stop with `needs_reconcile` | None: a person decides |
+The video now runs as a Job, so the agent doesn't need the video Endpoint anymore. It still uses the image Endpoint from 2.3:
 
 ```python
-def reconcile(ticket: Ticket, deps: VideoDeps) -> None:
-    """Find the request by its spec hash (sent as `user`): found -> pending, else stop."""
-    found = [v for v in deps.videos.list() if v.get("user") == ticket.spec_hash]
-    if not found:
-        ticket.state = "unknown"
-        ticket.save(deps.store.folder)
-        ticket_event(deps, ticket, "unknown", reasons=["no request with this spec hash"])
-        raise NeedsReconcile(ticket.spec_hash)
+media_instructions = """
+You help user create a video advertisement based on the idea they give you.
+
+GPUs cost money while they run. Start the image endpoint before you generate
+an image, and stop it as soon as the image is good.
+
+First generate an image and check it with view_image. If it doesn't contain
+what you expect, regenerate it with a different prompt.
+
+Then start the video with submit_video_job. It takes about 20 minutes.
+Don't wait for it: tell the user the Job ID and finish.
+When you get a message that the Job has finished, check it with check_job
+and give the user the path to the video.
+""".strip()
+
+media_agent = Agent(
+    model=model,
+    tools=[
+        start_endpoint,
+        stop_endpoint,
+        sana_generator.generate_image_tool,
+        view_image,
+        submit_video_job,
+        check_job,
+    ],
+    instructions=media_instructions
+)
+
+result = await run_media_agent('a desk lamp, a person working from home, dusk')
+print(result.output)
 ```
 
-Why stop instead of resubmitting? `intent` with no match can mean "never sent" or "sent, and the Endpoint lost it". Both look the same from here; one resubmit is free, the other is a duplicate you pay for. The run stops, the trace says why, and you decide. Whether `GET /v1/videos` returns `user` on the pinned image: [verify]. If it doesn't, reconcile can't match and every uncertain ticket stops.
+<!-- TODO live run: replace with the real output -->
 
-An extension, not the main path: resubmit automatically while `submit_attempts < max_submits` (default 1, persisted in the ticket), with the possible duplicate cost flagged in the trace (`possible_duplicate`).
+```
+TOOL CALL (media_agent): start_endpoint({"name": "image"})
+TOOL CALL (media_agent): generate_image_tool({"prompt": "..."})
+TOOL CALL (media_agent): view_image({"path": "..."})
+TOOL CALL (media_agent): stop_endpoint({"name": "image"})
+TOOL CALL (media_agent): submit_video_job({"prompt": "...", "image_path": "..."})
 
-## What this guarantees
+The keyframe is ready and the video is rendering: Job aijob-... It takes about 20 minutes.
+```
 
-With one process per ticket:
+The agent run ends in seconds. The Job runs on its own.
 
-- a completed request is reused;
-- a known pending request is resumed without a new submission;
-- an uncertain one stops for you to decide.
+## Our code waits, not the agent
 
-Not covered: two workers on the same ticket (Module 3), and an Endpoint restart that loses a pending request: it stops as uncertain, and you pay for the lost run. No "exactly once": that would need the Endpoint itself to deduplicate requests.
+Now we wait for the Job in plain Python. `jobs.wait()` checks it every 30 seconds; no LLM call happens while we wait:
 
-## Break it on purpose
+```python
+job_id = list(jobs.jobs)[-1]
+jobs.wait(job_id, poll_s=60)
+```
 
-A resume path nobody tested fails on the day it's needed. `--kill-at` kills the process with no cleanup at a restart boundary; `resume` continues it. All offline:
+When it returns, we tell the agent. `message_history` continues the same conversation, so the agent knows which Job and which ad we mean:
+
+```python
+result = await media_agent.run(
+    f'Job {job_id} has finished.',
+    message_history=result.all_messages(),
+    event_stream_handler=callback,
+)
+print(result.output)
+```
+
+<!-- TODO live run: replace with the real output -->
+
+```
+TOOL CALL (media_agent): check_job({"job_id": "aijob-..."})
+
+Your video is ready: out/jobs/video-2026.../video.mp4
+```
+
+## After a restart
+
+Every time `jobs.submit()` starts a Job, it saves the Job ID and the Job's inputs to `jobs.json`. Let's use that. Submit a video with the agent, then restart the kernel (Kernel → Restart) before it finishes.
+
+The conversation is gone with the kernel. The Job isn't. Run the setup cells again (the imports, `model`, the tools and `media_agent`), then:
+
+```python
+jobs = Jobs(os.getenv('BUCKET'), usd_per_hour=JOB_GPU_PRICE)
+
+for job_id, job in jobs.jobs.items():
+    print(job_id, job['kind'], jobs.status(job_id))
+```
+
+<!-- TODO live run: replace with the real output -->
+
+```
+aijob-... video RUNNING
+```
+
+The Job is still there, so we wait for it and check it, without submitting anything new:
+
+```python
+jobs.wait(job_id, poll_s=60)
+check_job(job_id)
+```
 
 ```bash
-cd 02-multi-agent-media-workflows/code
-
-uv run python video_tool.py run --fake --kill-at pending
-uv run python video_tool.py resume <run_id> --fake
-
-uv run python video_tool.py run --fake --kill-at after-submit
-uv run python video_tool.py resume <run_id> --fake
-
-uv run python video_tool.py run --fake --max-wait-s 1
-uv run python video_tool.py resume <run_id> --fake
+nebius ai job list
 ```
 
-| Run | Ticket events in the trace | Stop reason | Video requests |
-| --- | --- | --- | --- |
-| Kill while `pending`, resume | `intent`, `pending`, `completed` | `done` | 1 |
-| Kill after submit, before the `video_id` is saved, resume | `intent`, `reconciled`, `completed` | `done` | 1 |
-| Deadline passed, then resume | `intent`, `pending` (`poll_timeout`), then `completed` | `poll_timeout`, then `done` | 1 |
+One video Job, one video.
 
-Check each with `check_trace.py`: `attempts.video` counts distinct video requests in the trace. The scripted resume trace is required evidence in Homework 2.
+## When a Job fails
 
-The full matrix (kill after `intent`, two restarts while pending, an Endpoint restart while pending) runs as maintainer tests.
+A Job can end in two bad ways, and they need different answers:
 
-Then once live: start the Wan2.2 Endpoint from its [template](https://console.nebius.com/serverless/endpoint/create?template=wan22-i2v-a14b), and run with a real keyframe:
+- `FAILED`: our script exited with an error. A bad input or a bug. Running it again with the same input fails the same way.
+- `ERROR`: the infrastructure failed. The preemptible VM was taken back, there was no free GPU, or the VM didn't start. Running it again can work.
+
+Nebius doesn't restart either one for us here. Our Jobs use `--restart-policy never`, and even `on-failure` only reacts to the container's exit code: a preempted VM or a failed start ends in `ERROR` and is never restarted automatically ([Job auto-restarts](https://docs.nebius.com/serverless/jobs/auto-restarts)).
+
+Let's see a `FAILED` Job. We send a file that isn't an image as the keyframe:
+
+```python
+bad_job = jobs.submit('video', 'test', 'jobs.json')
+jobs.wait(bad_job)
+```
 
 ```bash
-uv run python video_tool.py run --keyframe keyframe.png --kill-at pending --gpu-price-per-hour <USD/h>
-uv run python video_tool.py resume <run_id> --gpu-price-per-hour <USD/h>
+nebius ai job logs <bad_job>
 ```
 
-Our run: [measure: one `POST /v1/videos` in the trace, `t_gen_s`, clip length and resolution]. Then stop the Endpoint in the console and check `nebius ai endpoint list`.
+<!-- TODO live run: replace with the real output -->
 
-## Also try: the video tool as a Job
+```
+... PIL.UnidentifiedImageError: cannot identify image file '/data/jobs/video-.../keyframe.png'
+```
 
-A Job runs only as long as its work. Same ticket, with the Job ID as the request ID; the Job writes the video to the bucket and stops itself. The trade-off: every Job loads the model weights again. [placeholder: the Job variant lands after the Endpoint path is validated; it needs an image-to-video worker image.]
+`job_gen.py` opens the keyframe before it loads the model, so this fails in a few minutes, not after the model load.
 
-| | Endpoint (default) | Job |
-| --- | --- | --- |
-| Request ID | `video_id` | Job ID |
-| Status | `GET /v1/videos/{video_id}` | Job state: `QUEUED` → `RUNNING` → `COMPLETED` or `FAILED` |
-| Agent dies | The request keeps running | The Job keeps running |
-| Endpoint restarts | The request may be gone: `unknown` | n/a |
+We give the agent the difference. `check_job` explains both states:
 
-## Why deferred tools
+```python
+def check_job(job_id: str) -> str:
+    """
+    Check a video Job. Returns its state, and the video path when it's done.
+    """
+    state = jobs.status(job_id)
+    if state == 'COMPLETED':
+        return f'COMPLETED: {jobs.download(job_id)}'
+    if state == 'FAILED':
+        return 'FAILED: the Job itself failed. Don\'t resubmit it: tell the user to read its logs.'
+    if state == 'ERROR':
+        return 'ERROR: the infrastructure failed, for example the GPU was preempted. You can resubmit it once.'
+    return state
+```
 
-Deferred tools end the run cleanly and resume it with the result, so the agent never holds an open call. PydanticAI matches results to calls by tool call ID, but says nothing about idempotency: the ticket is that layer. For MCP clients, which can't defer, the same steps would be two plain tools, `submit_video` and `get_video` (not built here).
+And a tool that resubmits a Job from the inputs saved in `jobs.json`, only after `ERROR` and only once per video:
 
-## Notes
+```python
+def resubmit_job(job_id: str) -> str:
+    """
+    Resubmit a video Job that ended in ERROR. Returns the new Job ID.
+    """
+    job = jobs.jobs[job_id]
+    if job['state'] != 'ERROR':
+        return f'Not resubmitted: the Job is {job["state"]}. Only ERROR can be resubmitted.'
+    if job.get('resubmitted_as') or job.get('resubmit_of'):
+        return 'Not resubmitted: this video was already resubmitted once.'
 
-- Production systems add durable execution engines (Temporal, DBOS, Prefect) that journal every step, not just the video ([PydanticAI: durable execution](https://pydantic.dev/docs/ai/durable-execution/overview/)).
-- MCP has an experimental Tasks extension for long-running tool calls ([AAIF](https://aaif.io/blog/handle-long-running-mcp-tool-calls-with-the-mcp-tasks-extension)). [verify: status in the Python SDK]
-- Polling vs callbacks: the Videos API has no callback; polling with a deadline is the simple, restartable option.
+    new_job_id = jobs.submit(job['kind'], job['prompt'], job['image_path'])
+    job['resubmitted_as'] = new_job_id
+    jobs.jobs[new_job_id]['resubmit_of'] = job_id
+    jobs.save()
+    return new_job_id
+```
 
-Next: [2.5 Planner, Generator, Reviewer: the Judge Loop](05-judge-loop.md), which decides whether a keyframe is good enough to pay for its video.
+Note that this is a resubmit, not a resume. A video has no partial result to keep: if the GPU is taken away halfway, the new Job starts from the beginning, and costs the same as the first. Resuming pays off when one Job makes many assets and can skip the finished ones. That's Module 3.
+
+If you don't want to deal with preemption for a single video, run it on a regular VM: `Jobs(..., preemptible=False)` creates Jobs with `--on-demand`, at the regular price ([1.4: Pick the price](../01-consistent-media-generation-on-serverless-gpus/04-serving-vs-batch.md#pick-the-price)).
+
+Finally, a tool to stop a Job we don't need anymore, for example when the user changes their mind:
+
+```python
+def cancel_job(job_id: str) -> str:
+    """
+    Cancel a video Job that is no longer needed.
+    """
+    return jobs.cancel(job_id)
+```
+
+Add `resubmit_job` and `cancel_job` to the agent's tools:
+
+```python
+media_agent = Agent(
+    model=model,
+    tools=[
+        start_endpoint,
+        stop_endpoint,
+        sana_generator.generate_image_tool,
+        view_image,
+        submit_video_job,
+        check_job,
+        resubmit_job,
+        cancel_job,
+    ],
+    instructions=media_instructions
+)
+```
+
+Whatever the agent does, `--timeout 1h` stops every Job that runs too long.
+
+The agent now spends 20 minutes of GPU time on a video from whatever image it liked. In the next lesson, a separate reviewer checks the image before any video is made.
+
+## Go further
+
+- [PydanticAI deferred tools](https://pydantic.dev/docs/ai/tools-toolsets/deferred-tools/): the framework's own way to end a run while a tool call is pending and continue it later.
+- The Wan2.2 Endpoint also has an asynchronous Videos API (`POST /v1/videos`, then poll), the same idea on an Endpoint ([vLLM-Omni Videos API](https://docs.vllm.ai/projects/vllm-omni/en/stable/serving/videos_api/)).
+- [PydanticAI durable execution](https://pydantic.dev/docs/ai/durable-execution/overview/): engines that save every step of an agent run, so a crashed run continues where it stopped.
 
 <!-- nav:start -->
-[← Previous: 2.3 GPU Workloads as Agentic Tools](03-gpu-tools.md) · [Next: 2.5 Planner, Generator, Reviewer: the Judge Loop →](05-judge-loop.md)
+[← Previous: 2.3 Starting and Stopping GPUs from the Agent](03-gpu-tools.md) · [Next: 2.5 Reviewing Images Before the Video →](05-judge-loop.md)
 <!-- nav:end -->

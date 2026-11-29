@@ -4,7 +4,7 @@
 
 # Module 2: Multi-Agent Media Workflows
 
-Welcome to Module 2 of Production AI Agents for Generative Media! This week we make it intelligent: give an agent GPU workloads as tools, keep the agent on CPU, and build a planner, generator and reviewer loop that regenerates an asset instead of accepting the first output.
+Welcome to Module 2 of Production AI Agents for Generative Media! This week we make it intelligent: give an agent GPU workloads as tools, let it start and stop the GPUs it needs, run the long video as a Job, and add a reviewer that sends a keyframe back for regeneration instead of accepting the first output.
 
 > [!NOTE]
 > This module builds on Module 1: the Endpoints, Jobs, Object Storage bucket and cost terms from [1.4](../01-consistent-media-generation-on-serverless-gpus/04-serving-vs-batch.md) and [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md). The agent's LLM runs on [Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart), an OpenAI-compatible API.
@@ -23,28 +23,27 @@ Welcome to Module 2 of Production AI Agents for Generative Media! This week we m
 
 By the end of this module, you will be able to:
 
-* Explain the loop an agent framework runs for you (model request → tool calls → tool results → output) and step through it with PydanticAI
-* Choose between agent, workflow and hybrid architectures for a media task
-* Design tools with typed inputs and outputs, validation, retries, timeouts and idempotency
-* Wrap GPU workloads as agent tools: inference on an Endpoint, batch inference or fine-tuning as a Job, called directly or over MCP
-* Handle long-running tools: submit, poll, resume, without paying for the same GPU work twice
-* Write a versioned rubric from the brief and build a planner, generator and reviewer loop with attempt caps, runtime gates and metrics
+* Build a media agent with [PydanticAI](https://pydantic.dev/docs/ai/) that uses image and video models on Serverless AI as tools, and see every tool call it makes
+* Let the agent start GPU Endpoints with the models it needs and stop them when it's done, and make sure your code deletes them even when the agent run breaks
+* Run long generations as Serverless Jobs the agent submits and doesn't wait for, find them again after a restart, and resubmit a Job only when the infrastructure failed
+* Add a separate reviewer agent with a typed verdict, check every keyframe against the brief before paying for the video, and review the finished video from its frames
+* Add up what one ad cost with the Module 1 cost terms, and see which part of it is fixed
 
 Default path for the whole module:
 
-- one [PydanticAI](https://pydantic.dev/docs/ai/) agent on Token Factory
-- the [Sana](https://github.com/nebius/serverless-ai-cookbook/blob/main/templates/endpoint-sana/README.md) Endpoint from Module 1 for images
-- [Wan2.2-I2V-A14B](https://github.com/nebius/serverless-ai-cookbook/blob/main/templates/endpoint-wan22-i2v-a14b/README.md) for video
+- one [PydanticAI](https://pydantic.dev/docs/ai/) agent on [Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart)
+- the [Sana](https://github.com/nebius/serverless-ai-cookbook/blob/main/templates/endpoint-sana/README.md) Endpoint for images
+- [Wan2.2-I2V-A14B](https://github.com/nebius/serverless-ai-cookbook/blob/main/templates/endpoint-wan22-i2v-a14b/README.md) for video: on an Endpoint in 2.1–2.2, as a Job from 2.4
 
-Every model request, tool call and check writes one event to `events.jsonl` in the run folder. Every lesson script also runs with `--fake`: fully offline, with a scripted model and placeholder assets, so you can read the code path without credits.
+2.1 and 2.2 continue in one Jupyter notebook. 2.3 has its own notebook, [`code/03-gpu-tools.ipynb`](code/03-gpu-tools.ipynb), which repeats the 2.1–2.2 setup so it runs on its own.
 
 ## Lessons
 
 * [2.1 Environment Preparation](01-environment-preparation.md) - Set up the Sana and Wan2.2 Endpoints and generate a keyframe image and a video from it with `gen.py`.
 * [2.2 Creating the Media Agent](02-agent.md) - Give a PydanticAI agent the image and video tools, print its tool calls, and let it look at the image before it makes the video.
-* [2.3 GPU Workloads as Agentic Tools](03-gpu-tools.md) - Give the agent a Sana image model on a Nebius Endpoint as a tool, keeping the endpoint token out of prompts and traces.
-* [2.4 Long-running Tools: Submit, Poll, Resume](04-long-running-tools.md) - Turn video generation into a deferred tool with a ticket, so a killed agent resumes without submitting the video twice.
-* [2.5 Planner, Generator, Reviewer: the Judge Loop](05-judge-loop.md) - Write a versioned rubric and build a judge loop that retries or stops before paid video generation when keyframes fail.
+* [2.3 Starting and Stopping GPUs from the Agent](03-gpu-tools.md) - Give the agent tools to start a Sana Endpoint and stop it when it's done, delete it in code when a run breaks, and let the agent pick a keyframe from options made in one Job.
+* [2.4 Long-running Jobs as Tools](04-long-running-tools.md) - Run the video as a Job the agent submits and doesn't wait for, find it again after a restart, and tell a failed Job from a preempted one.
+* [2.5 Reviewing Images Before the Video](05-judge-loop.md) - Add a reviewer agent that checks every keyframe before the 20-minute video Job, review the finished video from its frames, and add up what the ad cost.
 
 ## Homework 2: Media Agent
 
@@ -59,61 +58,43 @@ Questions and submission: [homework.md](../cohorts/2026/homework/02-multi-agent-
 
 ## Module structure
 
-One page per lesson at the module root, all code flat in `code/` (files import each other), task data in `assets/`.
+One page per lesson at the module root. The code you download in the lessons is in `code/`.
 
 ```text
 02-multi-agent-media-workflows/
-├── README.md                       # lessons index, setup
+├── README.md
 ├── 01-environment-preparation.md
 ├── 02-agent.md
 ├── 03-gpu-tools.md
 ├── 04-long-running-tools.md
 ├── 05-judge-loop.md
 ├── assets/
-│   ├── brief.yaml                  # the lesson brief: the Brief fields Homework 2 uses too
-│   ├── rubric.yaml                 # 2.5: rubric v1, criteria that read Brief fields
-│   ├── fixtures/                   # 2.5: bad and good keyframe with their expected verdicts
-│   └── worked-trace/               # a hand-written trace and its totals, for check_trace.py
+│   └── no-person.png       # 2.5: the 2.2 keyframe without a person, for the reviewer
 └── code/
-    ├── .env                        # you create it: Token Factory key, Endpoint URLs and tokens (git-ignored)
-    ├── gen.py                      # 2.1–2.2: ImageGenerator and VideoGenerator for the Sana and Wan2.2 Endpoints
-    ├── nb-gpu-tools.ipynb          # 2.3: the Sana Endpoint as generate_image; MCP also try
-    ├── mcp_server.py               # 2.3: the same image tool over MCP (stdio)
-    ├── video_tool.py               # 2.4: deferred video tool, ticket, reconcile, resume
-    ├── nb-judge.ipynb              # 2.5: rubric v1 and the judge on both fixtures
-    ├── review_loop.py              # 2.5: planner, generator, reviewer loop with caps and budget guard
-    ├── tools.py                    # 2.2–2.5: generate_image, spec hash, Sana backend, settings, Store
-    ├── tracing.py                  # all: events.jsonl writer, run_traced(), totals, metrics.json
-    ├── check_trace.py              # all: check a trace against the field contract, print totals
-    ├── fake.py                     # all: scripted model, placeholder image and video backends
-    └── models.py                   # all: pinned model specs (LLM, judge, Sana, Wan2.2), Brief, Plan
+    ├── .env.example        # what goes into your .env
+    ├── gen.py              # 2.1: ImageGenerator and VideoGenerator for the Sana and Wan2.2 Endpoints
+    ├── 03-gpu-tools.ipynb  # 2.3: the lesson's notebook
+    ├── agent_utils.py      # 2.3: view_image and NamedCallback from 2.2, to import
+    ├── serverless.py       # 2.3: find leftover Endpoints, record costs; 2.4: submit and check Jobs
+    └── job_gen.py          # 2.3: the script a Job runs to make images or one video
 ```
-
-Every run writes to `code/runs/02-multi-agent-media-workflows/<run_id>/`: `events.jsonl`, `messages.json`, `metrics.json`, `tickets/` and the assets. With `BUCKET` set in `code/.env`, assets and run files are also copied to `s3://<bucket>/runs/02-multi-agent-media-workflows/<run_id>/`.
 
 ## Setup
 
-Do this once, before any lesson in this module.
+Do this once, before the module.
 
-1. **Module 1 setup:** a Nebius account with credits and the repository cloned. See the [Module 1 README](../01-consistent-media-generation-on-serverless-gpus/README.md).
-2. **A Token Factory API key** from [Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart). The notebooks ask for it once and save it to `code/.env` as `NEBIUS_API_KEY`.
-3. **Install and start Jupyter** from the repository root:
+1. **Module 1 setup:** a Nebius account with credits, the [Nebius CLI](https://docs.nebius.com/cli/install), an Object Storage bucket and the AWS CLI configured for it. See [1.4](../01-consistent-media-generation-on-serverless-gpus/04-serving-vs-batch.md#set-up-the-cli-and-the-bucket). You need the CLI and the bucket from 2.3 on.
+2. **A Token Factory API key** from [Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart), for 2.2.
+3. **`ffmpeg`** on your laptop, for the video review in 2.5.
 
-   ```bash
-   uv sync --extra notebooks
-   uv run jupyter lab
-   ```
+Lesson 2.1 creates the project with `uv init` and downloads `gen.py`. 2.3 adds [`nebius-serverless`](https://mnrozhkov.github.io/nebius-serverless/) with `uv add` and downloads `serverless.py`, `job_gen.py`, `agent_utils.py` and its notebook next to it. Your `.env` grows lesson by lesson; [`code/.env.example`](code/.env.example) shows all of it.
 
-4. **Scripts** run from the code folder:
+From 2.3 on, the agent creates the Endpoints and your code deletes them. Still check at the end of every session that nothing is `RUNNING`:
 
-   ```bash
-   cd 02-multi-agent-media-workflows/code
-   uv run python review_loop.py --fake
-   ```
-
-Every notebook has a `MODE` cell and every script a `--fake` flag: a scripted model and placeholder images and videos, fully offline. Start there, then switch to the real models.
-
-Endpoints: lesson 2.3 uses the [Sana](https://console.nebius.com/serverless/endpoint/create?template=sana) template, 2.4 the [Wan2.2-I2V-A14B](https://console.nebius.com/serverless/endpoint/create?template=wan22-i2v-a14b) template, 2.5 both. Start each one when its lesson needs it, and stop it when the lesson ends. Check with `nebius ai endpoint list` that nothing is still `RUNNING`.
+```bash
+nebius ai endpoint list
+nebius ai job list
+```
 
 # Community Notes
 
