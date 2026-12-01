@@ -1,27 +1,66 @@
-"""The agent helpers from lesson 2.2, for the lessons that start a new notebook (2.3 on).
+"""The agent helpers from lesson 2.2, for the notebooks of 2.3 and 2.4.
 
-view_image shows a generated image to the model. NamedCallback prints every tool call an
-agent makes. The code is the same as in 2.2.
+lesson_model is the model from 2.2 with two fallbacks. token_factory_model is one model with no
+fallback: 2.4 compares judge models with it. NamedCallback prints every tool call an agent makes.
+show_gallery shows images in the notebook.
 """
 
+import base64
+import html
+import os
 from pathlib import Path
 
-from pydantic_ai import BinaryContent, ToolReturn
 from pydantic_ai.messages import FunctionToolCallEvent
 
+MODEL_NAME = "zai-org/GLM-5.3-Flash"  # the model from 2.2
+FALLBACK_NAMES = ("MiniMaxAI/MiniMax-M3.1-Flash", "nvidia/Nemotron-3.5-Super-VL")
 
-def view_image(path: str) -> ToolReturn:
-    """
-    Look at an image. Use it to check a generated image before making a video from it.
-    """
-    return ToolReturn(
-        return_value=f"Image {path} is attached",
-        content=[BinaryContent(data=Path(path).read_bytes(), media_type="image/png")],
+
+def token_factory_model(model_name: str):
+    """One model on Nebius Token Factory, with no fallback: every answer comes from this model."""
+    from pydantic_ai.models.openai import OpenAIChatModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+
+    return OpenAIChatModel(
+        model_name=model_name,
+        provider=OpenAIProvider(
+            base_url="https://api.tokenfactory.nebius.com/v1/",
+            api_key=os.environ["NEBIUS_API_KEY"],
+        ),
     )
 
 
-class NamedCallback:
+def lesson_model():
+    """The model from 2.2 on Nebius Token Factory, with two fallbacks.
 
+    An agent run makes many LLM calls, and a busy model sometimes answers "System is
+    overloaded" (HTTP 529). FallbackModel sends the same request to the next model then, so one
+    busy model doesn't break the run. All three read images. A call a fallback answered costs
+    that model's price.
+    """
+    from pydantic_ai.models.fallback import FallbackModel
+
+    return FallbackModel(*(token_factory_model(name) for name in (MODEL_NAME, *FALLBACK_NAMES)))
+
+
+def show_gallery(items: list[tuple[str | Path, str]], width: int = 240):
+    """Show images side by side, each with a caption under it: [(path, caption), ...]."""
+    from IPython.display import HTML
+
+    cells = []
+    for path, caption in items:
+        path = Path(path)
+        mime = "image/webp" if path.suffix == ".webp" else "image/png"
+        data = base64.b64encode(path.read_bytes()).decode()
+        cells.append(
+            f'<figure style="margin:4px;width:{width}px">'
+            f'<img src="data:{mime};base64,{data}" style="width:100%">'
+            f'<figcaption style="font-size:12px;white-space:pre-line">{html.escape(caption)}</figcaption></figure>'
+        )
+    return HTML(f'<div style="display:flex;flex-wrap:wrap">{"".join(cells)}</div>')
+
+
+class NamedCallback:
     def __init__(self, agent):
         self.agent_name = agent.name
 

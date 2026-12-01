@@ -12,9 +12,6 @@ units:
   - content_id: 09b75b98-9fb2-4d5f-925c-c2d2acc50489
     title: "Starting and Stopping GPUs from the Agent"
     path: 03-gpu-tools.md
-  - content_id: ef943d38-cfde-46ec-acb1-c5a5ed9bd7a8
-    title: "Long-running Jobs as Tools"
-    path: 04-long-running-tools.md
   - content_id: fe20b8b6-362e-4fb1-8032-034501c24396
-    title: "Reviewing Images Before the Video"
-    path: 05-judge-loop.md
+    title: "Review Images Before Making a Video"
+    path: 04-judge-loop.md

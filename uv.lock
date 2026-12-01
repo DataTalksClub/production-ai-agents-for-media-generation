@@ -1812,7 +1812,7 @@ wheels = [
 
 [[package]]
 name = "nebius-serverless"
-version = "0.2.0"
+version = "0.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "nebius" },
@@ -1820,9 +1820,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8b/9f/e2924fb9f6e7eacf7df6fad80773b93ac75ab6c5a8e0ab7f7a8fb83a45eb/nebius_serverless-0.2.0.tar.gz", hash = "sha256:c50757c6dc8836604d4ae38d4cefbab117424e869f165a1dac40760b3d864664", size = 141903, upload-time = "2026-11-28T22:42:10.075Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/9a/ae3992e15497565ec064f319dc59f7eb445a2064701a6c6e9e5a34910440/nebius_serverless-0.2.1.tar.gz", hash = "sha256:bdf15524176424cabc77795fc1d259245800b42cd8b4745f5aa1f3aa52fc0584", size = 124193, upload-time = "2026-11-30T11:53:23.097Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/12/a6383288f731395807824b482ee53639b7fe2329892e1b1908ec3a2679f3/nebius_serverless-0.2.0-py3-none-any.whl", hash = "sha256:c7ff89b8359431dbf9d9a8ec912f6109eaff9de93322111e1871bd59dd3c213e", size = 165290, upload-time = "2026-11-28T22:42:08.757Z" },
+    { url = "https://files.pythonhosted.org/packages/66/8c/f1afc3c82c4ec76b263837283e1bb06d31df90cec51098acfe48ee6400db/nebius_serverless-0.2.1-py3-none-any.whl", hash = "sha256:791f8c315e143afdb47383486d2f38d59f8a9e1de7bbcee4f503387cc14ca01c", size = 145483, upload-time = "2026-11-30T11:53:21.502Z" },
 ]
 
 [[package]]
@@ -2215,7 +2215,7 @@ requires-dist = [
     { name = "jupyterlab", marker = "extra == 'notebooks'", specifier = ">=4.4,<5" },
     { name = "matplotlib", marker = "extra == 'notebooks'", specifier = ">=3.9,<4" },
     { name = "mcp", specifier = ">=2,<3" },
-    { name = "nebius-serverless", specifier = ">=0.2.0,<0.3" },
+    { name = "nebius-serverless", specifier = ">=0.2.1,<0.3" },
     { name = "openai", specifier = ">=3.31,<4" },
     { name = "pillow", specifier = ">=13,<15" },
     { name = "protobuf", marker = "extra == 'gpu'", specifier = ">=5,<8" },

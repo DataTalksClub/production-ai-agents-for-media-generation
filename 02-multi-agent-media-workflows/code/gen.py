@@ -35,17 +35,19 @@ def generate_random_filename(prefix: str = "qwen", ext: str = "png"):
 
 
 class ImageGenerator:
-
-    def __init__(self, endpoint: str, model: str, token: str | None = None):
+    def __init__(
+        self, endpoint: str, model: str, token: str | None = None, size: str = "1024x1024"
+    ):
         self.endpoint = endpoint
         self.model = model
         self.token = token
+        self.size = size  # 2.3 asks for the video's shape, 832x480
 
     def generate_image(self, prompt: str) -> Image.Image:
         request_data = {
             "model": self.model,
             "prompt": prompt,
-            "size": "1024x1024",
+            "size": self.size,
             "seed": 7,
             "response_format": "b64_json",
             "num_inference_steps": 20,
@@ -82,7 +84,6 @@ def video_size(image_path: str, area: int = 640 * 480) -> str:
 
 
 class VideoGenerator:
-
     def __init__(self, endpoint: str, model: str, token: str | None = None):
         self.endpoint = endpoint
         self.model = model
