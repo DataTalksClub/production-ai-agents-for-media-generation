@@ -1,14 +1,5 @@
 ---
-video_url: ""
-code:
-  - label: The agent starts and stops a Sana Endpoint, and makes keyframe options in one Job (notebook)
-    path: code/03-gpu-tools.ipynb
-  - label: Find and delete leftover Endpoints and Jobs, record GPU costs
-    path: code/gpu_utils.py
-  - label: The script the Job runs to make the keyframe options
-    path: code/job_gen.py
-  - label: The model, the tool-call logger and the image gallery from 2.2
-    path: code/agent_utils.py
+video_url: "https://drive.google.com/file/d/1019dzNHCYowaTgl-yD5Fm_9yxtQiXgDT/view?usp=drive_link"
 prev_url: 02-agent.md
 next_url: 04-judge-loop.md
 ---
@@ -31,8 +22,7 @@ By the end of this lesson you can:
 - give an agent tools to start and stop a GPU Endpoint, while your code, not the agent, sets everything that costs money or carries credentials;
 - make sure every Endpoint and Job a run creates is stopped or cancelled when the run ends, even when it breaks, and find the ones a lost kernel left behind;
 - choose between an Endpoint and a Job for an agent's GPU work, and put several options into one Job so the start and the model load are paid once;
-- tell a preempted spot Job from a failed one, and create it again only when it was preempted;
-- read a run's GPU cost as `start + load`, paid once per GPU start, and `generation`, paid per image.
+- tell a preempted spot Job from a failed one, and create it again only when it was preempted.
 
 The notebook's first cell lists the checks for when you're done.
 
@@ -40,8 +30,6 @@ The notebook's first cell lists the checks for when you're done.
 
 - the Sana Endpoint ran 261 s from create to stop, for one image: about $0.15;
 - the Job ran 210 s for four options, 8 s of it generating: about $0.12.
-
-`print_costs()` in the notebook shows the same split for your run, at the prices you set.
 
 ## Setup
 
@@ -59,7 +47,7 @@ BASE=https://raw.githubusercontent.com/DataTalksClub/production-ai-agents-for-me
 wget $BASE/03-gpu-tools.ipynb $BASE/gpu_utils.py $BASE/job_gen.py $BASE/agent_utils.py
 ```
 
-- [`gpu_utils.py`](code/gpu_utils.py): finds and deletes `agent-...` Endpoints and unfinished Jobs, copies files from your bucket and records what each GPU use costs.
+- [`gpu_utils.py`](code/gpu_utils.py): finds and deletes `agent-...` Endpoints and unfinished Jobs, and copies files from your bucket.
 - [`job_gen.py`](code/job_gen.py): the script the Job runs. The notebook copies it into the Job.
 - [`agent_utils.py`](code/agent_utils.py): the 2.2 model with two fallbacks, the tool-call logger and an image gallery. 2.4 uses it too.
 
@@ -68,8 +56,6 @@ wget $BASE/03-gpu-tools.ipynb $BASE/gpu_utils.py $BASE/job_gen.py $BASE/agent_ut
 ```bash
 BUCKET=<your-bucket>
 ```
-
-**Prices.** Set the notebook's "Prices" cell to [today's spot price](https://docs.nebius.com/signup-billing/spot-prices). Like [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md), it counts the GPU only.
 
 Open [`03-gpu-tools.ipynb`](code/03-gpu-tools.ipynb) and run section 0, "Setup".
 
@@ -106,7 +92,7 @@ Two choices in this section are about cost:
 - **Stop during the run, delete after it.** A stopped Endpoint isn't billed for its GPU and keeps its configuration and URL ([Stop and start](https://docs.nebius.com/serverless/maintenance/stop-start)). Its disk is released, though: a restart pulls the image and loads the model again, about as long as the first start. So stopping saves money only if the agent doesn't need the model again soon.
 - **Spot.** A spot GPU is cheaper, but Nebius can take it back, and then the Endpoint stops. For a run that must not be interrupted, use on-demand, at the regular price.
 
-Run section 1 of the notebook, "An Endpoint the agent starts and stops". While `start_endpoint` waits, the library prints every state change of the Endpoint. Most of the run is the start, not the image: in our run, 261 s from create to stop for one image. An Endpoint only knows its total time, so `print_costs()` can't split it.
+Run section 1 of the notebook, "An Endpoint the agent starts and stops". While `start_endpoint` waits, the library prints every state change of the Endpoint. Most of the run is the start, not the image: in our run, 261 s from create to stop for one image.
 
 ## 2. Keyframe options in one Job
 
@@ -137,13 +123,13 @@ An Endpoint waits for requests, so someone has to stop it. A Job runs one piece 
 | Stops billing | When our code stops it | By itself, when the work is done |
 | Start and model load | Once, then every request reuses it | Once per Job |
 
-A Job pays the same start as a new Endpoint, so the agent asks for up to four options at once: one Job, one Sana load. In our run, the four-option Job ran 210 s, and 202 s of it was `start + load` `[calc: 210 − 8 s of generation]`. Each option added about 2 s `[calc: 8 s / 4]`; a second Job would have paid the 202 s again.
+A Job pays the same start as a new Endpoint, so the agent asks for up to four options at once: one Job, one Sana load. In our run, the four-option Job ran 210 s, and 202 s of it was the start and the model load `[calc: 210 − 8 s of generation]`. Each option added about 2 s `[calc: 8 s / 4]`; a second Job would have paid the 202 s again.
 
 **Preempted or failed?** Only a preemption is worth a second Job: Nebius took the GPU back, and the same request can work. Any other end would fail again and bill again, so our code raises it. The second Job is created in our code, not by a library setting, so you see it and that it bills too.
 
 The Job agent writes the prompts and makes the options. It doesn't look at them or pick one: a separate judge does that in 2.4.
 
-Run section 2 of the notebook, "Jobs: keyframe options in one Job". In `print_costs()`, the Job's line splits its time: `start + load` is the fixed cost F from [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md), and `generation` is c per image times the number of images.
+Run section 2 of the notebook, "Jobs: keyframe options in one Job". The run cell prints how long the run took. Almost all of it is the Job's start and model load, the fixed cost F from [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md).
 
 ## Common failures and recovery
 

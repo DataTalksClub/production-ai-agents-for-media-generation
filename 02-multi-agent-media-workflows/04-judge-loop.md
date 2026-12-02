@@ -1,12 +1,5 @@
 ---
-video_url: ""
-code:
-  - label: An image judge, a review gate in code, and the review-and-retry loop (notebook)
-    path: code/04-judge-loop.ipynb
-  - label: The model and its fallbacks, one model without them, the tool-call logger and the image gallery
-    path: code/agent_utils.py
-  - label: The prepared keyframes and the clip that the generation tools replay
-    path: assets/judge-fixtures/
+video_url: "https://drive.google.com/file/d/1-lB3_eA2q7o0_AW2USHK48DRrpjzJPCO/view?usp=drive_link"
 prev_url: 03-gpu-tools.md
 next_url: ../03-batch-media-generation-at-scale/01-batch-jobs.md
 ---
