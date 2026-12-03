@@ -6,7 +6,7 @@ next_url: 04-run-limits.md
 
 A print shop has 25 storybook orders at 9:00. The review team wants all 25 drafts by 9:10. Would you put one child, five children or the whole class on each GPU? In the [cost notebook](code/nb-batch-costs.ipynb) you build a comparison that answers two questions in order. Which setups made the draft handoff? Of those, which spent the least per picture the judge accepted? You're done when you can defend a choice with a time, a PASS count and a cost per PASS.
 
-**Time and cost.** Live mode starts a fresh comparison. Set `LIVE = False` with the same run name to replay your completed comparison offline. For the bundled results below, select the `course-example` run name. A fresh live comparison schedules **31 paid Spot H100 Jobs**, plus at most one recovery Job. The recording used that extra Job. About 59 minutes elapsed from the first submission to the last Job finish, with judging afterward. The estimated GPU and judge cost was **$3.03** ($3.0287). Separate judge-format tests cost $0.0115. The estimates exclude disks, storage and discounts. [Recorded Jobs, timings and token counts](assets/batch-costs/recording.json)
+**Time and cost.** The notebook opens on the free bundled example. For a paid comparison, set `LIVE = True` and choose your own `run_name`. A fresh live comparison schedules **31 paid Spot H100 Jobs**, plus at most one recovery Job. The recording used that extra Job. About 59 minutes elapsed from the first submission to the last Job finish, with judging afterward. The estimated GPU and judge cost was **$3.03** ($3.0287). Separate judge-format tests cost $0.0115. The estimates exclude disks, storage and discounts. [Recorded Jobs, timings and token counts](assets/batch-costs/recording.json)
 
 The recorded parallelism was **five**. A new account’s quota is two preemptible VMs per region. Before running live, set the notebook’s `parallel` variable to your available slots or request enough quota to repeat the five-GPU comparison. Changing concurrency changes the deadline result. [How to check quota](01-batch-jobs.md#quotas-set-how-many-jobs-run-at-once)
 
@@ -40,7 +40,7 @@ Module 1’s full card worker illustrates two other costs you could change. Down
 
 ## What does a picture you can send cost?
 
-Inspect Emma’s telescope and Sofia’s paint-set order before revealing the verdicts. A live run uses lesson 2.4’s must-show and must-not-show checklist for each order. The bundled replay shows the verdicts saved with the earlier rubric. Emma passes and Sofia receives `RETRY`. Both drawings and both reviews go into the numerator. Only PASS pictures go into the denominator:
+Inspect Emma’s telescope and Sofia’s paint-set order before revealing the verdicts. A live run uses lesson 2.4’s must-show and must-not-show checklist for each order. The judge runs on Gemma 3 27B (`google/gemma-3-27b-it`), which is not one of the three models compared in lesson 2.4. “Check your account” confirms that your key can use it. The bundled replay shows verdicts saved with an earlier version of the checklist. Emma passes and Sofia receives `RETRY`. Both drawings and both reviews go into the numerator. Only PASS pictures go into the denominator:
 
 ```python
 cost_per_pass = (gpu_usd + judge_usd) / accepted if accepted else None

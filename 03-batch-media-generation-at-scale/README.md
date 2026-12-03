@@ -29,25 +29,8 @@ Run JupyterLab on your laptop as in Module 2. Your local Nebius CLI selects the 
 
 ### First time on this account
 
-1. **Select the project for your Jobs.** In the [Nebius console](https://console.nebius.com/), select your course project and copy its project ID. Install the [Nebius CLI](https://docs.nebius.com/cli/install) if needed. In a new terminal, replace the example ID below with yours. Sign in with the course account when the browser opens. If you already created the profile, use `nebius profile activate filming` to select it. Compare the project ID printed in the terminal with the one in the console. [CLI profiles](https://docs.nebius.com/cli/configure)
-
-   ```bash
-   nebius profile create --profile filming --parent-id "PASTE_YOUR_PROJECT_ID"
-   nebius profile current
-   nebius config get parent-id
-   ```
-
-2. **Connect your course bucket.** In the same project, open **Storage → Object Storage** and select your Module 1 bucket, or choose **Create resource → Bucket**. The notebook needs S3-compatible credentials with read/write access, and the Job needs permission to mount the bucket read/write. Use the Module 1 service account’s access key ID and secret, or create a service account and access key using the [Object Storage quickstart](https://docs.nebius.com/object-storage/quickstart). The AWS CLI accepts these Nebius credentials. Enter them off camera.
-
-   ```bash
-   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN NEBIUS_SUBNET_ID
-   aws configure --profile filming
-   export AWS_PROFILE=filming
-   ```
-
-   At the prompts enter the Nebius storage key ID, secret, bucket region, and `json`. Keep using this terminal. If your project has multiple subnets, set `NEBIUS_SUBNET_ID` to the subnet ID for this project. [Module 1 bucket setup](../01-consistent-media-generation-on-serverless-gpus/04-serving-vs-batch.md#set-up-the-cli-and-the-bucket)
-
-3. **Connect the judge before lesson 3.3.** Sign in to your [Token Factory project’s API keys page](https://tokenfactory.nebius.com/project/api-keys), choose **Create API key**, and save the key off camera. In your local `02-multi-agent-media-workflows/code/.env`, add or replace the `NEBIUS_API_KEY=your_token_factory_key` line. Keep the other entries in the file. The judge reads this file before the kernel environment, so replace an old account’s key here when switching accounts. In 3.3 and 3.4, **Check your account** prints the judge model the key can access and where the key was loaded from. Emma’s Job in 3.1 only needs the cloud project and bucket. [Module 2 setup](../02-multi-agent-media-workflows/README.md)
+1. **Connect your project and bucket.** Follow the [Module 1 CLI and bucket setup](../01-consistent-media-generation-on-serverless-gpus/04-serving-vs-batch.md#set-up-the-cli-and-the-bucket). Use the default Nebius CLI profile and check that `nebius config get parent-id` matches your project in the console. Configure the default AWS profile with `aws configure`, using your Nebius Object Storage access key, secret and bucket region. The notebook needs read/write access to the bucket, and the Job needs to mount it read/write. If the project has multiple subnets, set `NEBIUS_SUBNET_ID` to the one you want.
+2. **Connect the judge for paid runs of 3.3 and 3.4.** Follow the [Module 2 key setup](../02-multi-agent-media-workflows/02-agent.md) and put `NEBIUS_API_KEY` in your local `02-multi-agent-media-workflows/code/.env`. The judge reads this file before the kernel environment. **Check your account** prints the model your key can access and where the key came from. The bundled examples run without credentials.
 
 ### Start JupyterLab and check your account
 
@@ -59,16 +42,13 @@ uv sync --extra notebooks
 uv run jupyter lab
 ```
 
-### Before you launch Emma’s first Job
+In the [3.1 notebook](code/nb-batch-jobs.ipynb), run **Check your account** first. Nothing is submitted until you run Emma’s submit cell.
 
-1. Open the [3.1 notebook](code/nb-batch-jobs.ipynb) beside **Serverless AI → Jobs** in the Nebius console. Have the course bucket open in another tab.
-2. Keep `LIVE = True` and run **Check your account**. Match **Jobs project** to the console project ID and **Bucket access verified** to the bucket name and region. Check **Nebius CLI profile** and **Storage profile** if you use more than one account. **Fresh run** identifies this take. At this point no Job has been submitted. For the parallel exercise later in 3.1, [check quota for two Spot GPUs](01-batch-jobs.md#quotas-set-how-many-jobs-run-at-once).
-3. Under **Run Emma’s Job**, run just the cell that prints **Emma wants a telescope**. The picture it displays is the saved Module 1 illustration.
-4. **Pause with the next cell visible:** `emma_job = batch.submit("emma", [emma])`. Running this cell starts the first paid Job of a fresh take. It requests one Spot H100, reads Emma’s prepared prompt, draws with Sana, and writes the new PNG to the bucket. The cell prints the Job ID so you can follow it in the console.
+### Replay your own run
 
-### Replay your own take
+Lessons 3.1 and 3.2 open in live mode. Lessons 3.3 and 3.4 open on the free bundled example. For a paid run, set `LIVE = True` and choose your own `run_name`. After a kernel restart, use the same lesson, name, project and bucket on this computer to resume the unfinished run. Rerunning a submit cell reuses its Job receipt. To abandon a run, cancel its active Jobs before choosing a different name.
 
-All four notebooks default to `LIVE = True`. Running live setup creates a fresh run ID. Within that take, rerunning a submission cell uses its existing Job receipt. To re-record a completed lesson, set `LIVE = False`, keep the same `run_name` (for example `"lesson31-run1"`), and run the notebook from the top. It reads your latest completed take for that lesson and name on this computer. Keep the local `code/runs/` folder. Choose a different name to keep another take selectable. If set, `COURSE_RUN_ID` overrides the notebook name. For the bundled examples in 3.3 and 3.4, use replay mode with the name `"course-example"` and leave the override unset.
+Once the notebook saves its final summary for replay, the next live setup starts a new run. To replay your latest completed run, set `LIVE = False` and use the same name. Keep the local `code/runs/` folder. Choose a different name to keep another completed run available. If set, `COURSE_RUN_ID` overrides the notebook name. Leave it unset to use the notebook’s `run_name`, including `"course-example"`.
 
 ## What you will learn
 
@@ -83,7 +63,7 @@ The lesson workers use Sana on a Spot H100 (`gpu-h100-sxm`). They run the text a
 
 ## Live run costs
 
-Live mode is the default in all four notebooks. Replaying a saved take is free. The following live estimates cover GPU time and, where applicable, review tokens. Check current rates for your region before starting a fresh run. [Spot prices](https://docs.nebius.com/signup-billing/spot-prices) · [Compute prices](https://docs.nebius.com/compute/resources/pricing)
+Lessons 3.1 and 3.2 open in live mode. Lessons 3.3 and 3.4 open on the free bundled replay. The following live estimates cover GPU time and, where applicable, review tokens. Check current rates for your region before starting a fresh run. [Spot prices](https://docs.nebius.com/signup-billing/spot-prices) · [Compute prices](https://docs.nebius.com/compute/resources/pricing)
 
 | Lesson | Live work | Estimated cost |
 |---|---|---|

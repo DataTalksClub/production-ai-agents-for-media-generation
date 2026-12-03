@@ -1,4 +1,4 @@
-"""Find the last completed recording of a lesson on this computer."""
+"""Track unfinished and completed lesson runs on this computer."""
 
 import re
 from pathlib import Path
@@ -12,12 +12,32 @@ def check_name(name: str) -> None:
         raise ValueError("Use 2–37 lowercase letters, digits or hyphens for the run name.")
 
 
-def fresh_id(name: str) -> str:
-    """Give each live take its own Job names and bucket folder."""
+def live_id(lesson: str, name: str) -> str:
+    """Reuse the local ID until the notebook publishes its completed run."""
     check_name(name)
     if name == "course-example":
-        raise ValueError("Use a personal run name for a live take.")
-    return f"{name[:24]}-{uuid4().hex[:12]}"
+        raise ValueError("Choose your own run_name for a live run.")
+    pointer = RUNS / "in-progress" / lesson / name
+    pointer.parent.mkdir(parents=True, exist_ok=True)
+    if not pointer.exists():
+        run_id = f"{name[:24]}-{uuid4().hex[:12]}"
+        temp = pointer.with_name(f".{run_id}.tmp")
+        temp.write_text(run_id)
+        try:
+            # Publish the complete ID only if another kernel hasn't claimed this name.
+            pointer.hardlink_to(temp)
+        except FileExistsError:
+            pass
+        else:
+            print(f"New run: {run_id}")
+            return run_id
+        finally:
+            temp.unlink()
+    run_id = pointer.read_text()
+    print(
+        f"Resuming unfinished run {run_id}. To start over, cancel its Jobs and use a different run_name."
+    )
+    return run_id
 
 
 def remember_run(lesson: str, name: str, folder: Path) -> None:
@@ -29,6 +49,9 @@ def remember_run(lesson: str, name: str, folder: Path) -> None:
     temp = pointer.with_suffix(f".{uuid4().hex}.tmp")
     temp.write_text(str(report.relative_to(RUNS.resolve())))
     temp.replace(pointer)
+    active = RUNS / "in-progress" / lesson / name
+    if active.is_file() and active.read_text() == folder.name:
+        active.unlink(missing_ok=True)
 
 
 def previous_report(lesson: str, name: str) -> Path:
@@ -40,8 +63,8 @@ def previous_report(lesson: str, name: str) -> Path:
         pointer = RUNS / "replays" / lesson / name
         if not pointer.is_file():
             raise FileNotFoundError(
-                f"No completed take for lesson {lesson}, '{name}', on this computer. "
-                "Finish the notebook once with LIVE = True, or select a name you recorded."
+                f"No completed run for lesson {lesson}, '{name}', on this computer. "
+                "Finish the notebook once with LIVE = True, or select a completed run name."
             )
         report = RUNS / pointer.read_text()
     print("Replaying", report)

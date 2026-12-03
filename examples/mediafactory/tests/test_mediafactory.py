@@ -442,7 +442,7 @@ def test_ac6_concurrent_budget_enforcement_and_judge_gates(tmp_path: Path) -> No
 
 
 def test_ac7_module4_run_folder_and_hw3_200_records(tmp_path: Path) -> None:
-    """AC-7: 200-record storybook run produces M4-compatible files and samples 25 videos."""
+    """AC-7: 200-record storybook run produces M4-compatible files and samples 10 videos."""
     bundle = load_application(APPS_DIR / "storybook")
     settings = Settings.load()
 
@@ -471,10 +471,10 @@ def test_ac7_module4_run_folder_and_hw3_200_records(tmp_path: Path) -> None:
     assert summary["records"]["total"] == 200
     assert summary["records"]["valid"] == 200
     assert summary["records"]["completed_accepted"] == 200
-    assert summary["records"]["video_sampled"] == 25
+    assert summary["records"]["video_sampled"] == 10
     assert summary["latency_s"]["image"]["count"] == 200
     assert summary["latency_s"]["speech"]["count"] == 200
-    assert summary["latency_s"]["video"]["count"] == 25
+    assert summary["latency_s"]["video"]["count"] == 10
     assert summary["cost"]["cost_per_accepted_asset_usd"] > 0
 
     # Check cached verdict.json and transcript.json for offline Module 4 evaluation

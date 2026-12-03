@@ -15,7 +15,7 @@ Start local JupyterLab using the [module setup](README.md#run-from-your-own-nebi
 Run Emma’s cell once. It writes her row to a local file named `emma.csv` and prints the command it submits. Here is the same command with shell variables standing in for the generated run ID, project, region, bucket ID and local CSV path. Read it alongside the cell output. Running it separately would submit another request.
 
 ```bash
-# Set RUN_NAME to the fresh run ID printed by setup.
+# Set RUN_NAME to the run ID printed by setup.
 prefix="runs/03-batch-media-generation-at-scale/${RUN_NAME}"
 nebius ai job create \
   --parent-id "$PROJECT_ID" --name "${RUN_NAME}-emma" \

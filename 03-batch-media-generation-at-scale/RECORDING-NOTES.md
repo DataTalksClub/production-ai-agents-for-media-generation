@@ -2,16 +2,28 @@
 
 ## Switching accounts
 
-**When switching accounts for a recording**, start a new terminal. For example, create a CLI profile with `nebius profile create filming`, complete sign-in with the filming account, then run `nebius profile activate filming`. Compare `nebius config get parent-id` with the project ID in that account’s console. Set up the filming account’s storage credentials with `aws configure --profile filming` and replace the Module 2 judge key locally. Keep credentials off screen.
-
-In the recording terminal, clear any inherited storage credentials and subnet selection before selecting the named profile:
+Start a new terminal for the filming account. Replace the example project ID with the one in that account’s console. Create the named CLI profile once, then activate it whenever you switch back. Enter storage credentials off camera.
 
 ```bash
+nebius profile create --profile filming --parent-id "PASTE_YOUR_PROJECT_ID"
+nebius profile activate filming
+nebius profile current
+nebius config get parent-id
 unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN NEBIUS_SUBNET_ID
+aws configure --profile filming
 export AWS_PROFILE=filming
 ```
 
+Compare the printed project ID with the console, and replace the Module 2 judge key locally. Use a different run name for each account. After a kernel restart, live setup resumes the unfinished run with the same lesson and name on this computer. After completion, live setup starts a new run.
+
 ## 3.1 Batch Jobs
+
+### Before you launch Emma’s first Job
+
+1. Open the [3.1 notebook](code/nb-batch-jobs.ipynb) beside **Serverless AI → Jobs** in the Nebius console. Have the course bucket open in another tab.
+2. Keep `LIVE = True` and run **Check your account**. Match **Jobs project** to the console project ID and **Bucket access verified** to the bucket name and region. Check **Nebius CLI profile** and **Storage profile** if you use more than one account. For a new run, point out the ID next to **New run**. At this point no Job has been submitted. For the parallel exercise later in 3.1, [check quota for two Spot GPUs](01-batch-jobs.md#quotas-set-how-many-jobs-run-at-once).
+3. Under **Run Emma’s Job**, run just the cell that prints **Emma wants a telescope**. The picture it displays is the saved Module 1 illustration.
+4. **Pause with the next cell visible:** `emma_job = batch.submit("emma", [emma])`. Running this cell starts the first paid Job of a new run. It requests one Spot H100, reads Emma’s prepared prompt, draws with Sana, and writes the new PNG to the bucket. The cell prints the Job ID so you can follow it in the console.
 
 Display the command, follow Emma’s logs, then open Lucas’s picture from the summary. Keep account identifiers and credentials off screen.
 
@@ -23,7 +35,7 @@ The final cell compares the two Jobs’ combined elapsed time at example Spot an
 
 ## 3.3 Recording walkthrough
 
-Use `LIVE = True` for the first take. Use `LIVE = False` with the same run name for retakes. The figures and verdicts in the example script below belong to the published run. Read the corresponding values from your own tables on camera.
+3.3 and 3.4 open on the free bundled example. For a paid run, set `LIVE = True` and choose your own run name. Use `LIVE = False` with the same run name for retakes. The figures and verdicts in the example script below belong to the published run. Read the corresponding values from your own tables on camera.
 
 | On screen | What to say |
 |---|---|
@@ -44,4 +56,4 @@ Use `LIVE = True` for the first take. Use `LIVE = False` with the same run name 
 | The five verdicts and the worker’s decision | “Count the passes. If we miss 70%, the worker exits before picture six. If we meet the floor, the same worker draws the next five.” |
 | The final summary and the bucket | “Check how many PNGs reached storage. Read the stop reason and elapsed time, then add the GPU estimate and the judge’s token cost. The GPU clock includes the time we waited for the verdicts.” |
 
-Show the Job ID, verdicts, unstarted orders and cost from your own summary. Switch to `LIVE = False` with the same run name for a retake. Rerunning live setup starts a fresh take.
+Show the Job ID, verdicts, unstarted orders and cost from your own summary. Switch to `LIVE = False` with the same run name for a retake.

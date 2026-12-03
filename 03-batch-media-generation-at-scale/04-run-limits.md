@@ -6,7 +6,7 @@ next_url: ../04-evaluation-observability-production/01-evaluating-media-quality.
 
 One GPU can draw all 25 orders. Should it draw picture six if only three of the first five pass review? In the [run-limits notebook](code/nb-run-limits.ipynb), you give one worker all 25 rows and use decisions from the notebook to control how far it gets. You're done when you can explain why a Job marked `COMPLETED` left 20 orders untouched and reconcile the saved pictures, verdicts and spend.
 
-**Time and cost.** The notebook defaults to a fresh live Job. Set `LIVE = False` with the same run name to replay your completed take offline. Select the `course-example` run name for the bundled decisions below. The recorded live Job used one Spot H100 for **6 min 53 s** and cost an estimated **$0.0984** for GPU time and judge tokens. Disk, storage and discounts are outside that estimate. Use the [module setup](README.md#run-from-your-own-nebius-account) before submitting a fresh paid Job. Keep the notebook connected while it supervises the worker. [Recorded summary](assets/run-limits/recording.json)
+**Time and cost.** The notebook opens on the free bundled example. For a paid Job, set `LIVE = True` and choose your own `run_name`. The recorded live Job used one Spot H100 for **6 min 53 s** and cost an estimated **$0.0984** for GPU time and judge tokens. Disk, storage and discounts are outside that estimate. Use the [module setup](README.md#run-from-your-own-nebius-account) before submitting a fresh paid Job. Keep the notebook connected while it supervises the worker. [Recorded summary](assets/run-limits/recording.json)
 
 ## Choose the limits before submitting
 
@@ -43,7 +43,7 @@ The live notebook saves `summary.json` in the run’s bucket prefix and its loca
 
 ## Practice: let the first group through
 
-Using the saved numbers, set `min_acceptance = 0.5` and evaluate `3 / 5 < min_acceptance`. Would this checkpoint stop on quality? Replay always displays the original run. To watch the worker continue, select live mode, use the lower floor and rerun setup and the account check before submitting. If the first five again produce three PASS verdicts and there is time and budget left, look for `decision-5` containing `continue` and then `ready-10` under the same Job ID. Compare the new stop reason with the replay.
+Using the saved numbers, set `min_acceptance = 0.5` and evaluate `3 / 5 < min_acceptance`. Would this checkpoint stop on quality? Replay always displays the original run. To watch the worker continue, set `LIVE = True`, choose your own `run_name`, use the lower floor and rerun setup and the account check before submitting. If the first five again produce three PASS verdicts and there is time and budget left, look for `decision-5` containing `continue` and then `ready-10` under the same Job ID. Compare the new stop reason with the replay.
 
 <!-- nav:start -->
 [← Previous: 3.3 Reducing Media Generation Costs](03-optimizing-cost.md) · [Next: 4.1 Evaluating Media Quality →](../04-evaluation-observability-production/01-evaluating-media-quality.md)
