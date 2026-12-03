@@ -22,11 +22,47 @@ questions:
     id: q2
     type: free_form
     answer_type: any
-    prompt: "What media did your agent generate? Name the kind of media and the model, for example \"images with Sana\"."
+    prompt: "What media does your agent generate? Name the kind of media and the model, for example \"images with Sana\"."
+    points: 1
+  - content_id: 043eef14-3f54-4019-a16d-2eee78116440
+    id: q3
+    type: free_form
+    answer_type: any
+    prompt: "How many tool calls did the agent make for one asset, and in what order? Format: `N: tool, tool, ...`, for example `3: start_endpoint, generate_image, stop_endpoint`."
+    points: 1
+  - content_id: 6e9579d6-c860-4475-a608-234b78028430
+    id: q4
+    type: free_form
+    answer_type: any
+    prompt: "How long did the one-asset run take, and how much of it was generation? Format: `total s, generation s`, for example `261, 2`."
     points: 1
   - content_id: ae66eaa8-e0c9-45a8-9fcb-e69e6f4795fb
-    id: q3
+    id: q5
     type: free_form_long
     answer_type: any
     prompt: "What criteria does your judge check? List them."
+    points: 1
+  - content_id: 05b267db-de8b-4005-a65f-c4c17518e63d
+    id: q6
+    type: free_form
+    answer_type: any
+    prompt: "How many assets of your test set did your judge get right, and how many false acceptances did it make? Format: `right/total, false acceptances`, for example `3/4, 1`."
+    points: 1
+  - content_id: 8655813e-c68a-4452-b85f-07b7b165a62c
+    id: q7
+    type: free_form
+    answer_type: any
+    prompt: "How many generations did the 5-asset run make in total? Between 5 and 15."
+    points: 1
+  - content_id: 8112f2d7-f4da-4d39-ac59-a5396990d2ad
+    id: q8
+    type: free_form
+    answer_type: any
+    prompt: "How many of the 5 assets passed on the first generation, and how many passed in the end? Format: `first, final`, for example `3, 5`."
+    points: 1
+  - content_id: 3768d8fa-da4c-47a0-8405-79e291b94cee
+    id: q9
+    type: free_form
+    answer_type: any
+    prompt: "What was your cost per accepted asset, in USD? If no asset passed, enter `n/a`."
     points: 1
