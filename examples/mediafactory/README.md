@@ -69,7 +69,7 @@ examples/mediafactory/
 │   ├── kids.csv                   # 200 records for Module 3 (id, name, age, wishlist)
 │   └── kids_10.csv                # First 10 rows of kids.csv
 ├── applications/
-│   ├── storybook/                 # Module 3 default: 200 image+speech, 10 sampled video (seed 42)
+│   ├── storybook/                 # Module 3 default: 200 image+speech, 25 sampled video (seed 42)
 │   ├── product_ad/                # Module 2 default: Byte Brew coffee video ad + product catalog
 │   └── _template/                 # Starter application folder to copy for capstones
 └── src/mediafactory/
@@ -119,10 +119,10 @@ uv run mediafactory run \
   --run-id m2-demo \
   --fake
 
-# Module 3 parallel batch flow (200 records over 10 batch Jobs, 10 sampled videos):
+# Extended storybook example with optional media (200 records, 25 sampled videos):
 uv run mediafactory batch \
   --app examples/mediafactory/applications/storybook \
-  --jobs 10 \
+  --jobs 1 \
   --run-id m3-demo \
   --fake
 ```

@@ -127,7 +127,7 @@ Mon 14 - Sun 20 Dec 2026 · Run → Recover → Optimize → Control
 * 3.2 Spot GPUs and Surviving Interruptions
 * 3.3 Reducing Media Generation Costs
 * 3.4 Keeping Batch Runs Within Limits
-* **Homework 3: Factory Scale Challenge** (200 records over 10 parallel Jobs, leaderboard), due Mon 21 Dec
+* **Homework 3: Factory Scale Challenge** (200 illustration orders using your available Spot quota), due Mon 21 Dec
 
 ### [Module 4: Evaluation, Observability and Production](/04-evaluation-observability-production)
 

@@ -35,7 +35,7 @@ stages:
     from: image
     gate_on_image_pass: true
     sample:
-      n: 10
+      n: 25
       seed: 42
 
 constraints:
