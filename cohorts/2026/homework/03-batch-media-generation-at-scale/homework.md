@@ -18,6 +18,26 @@ Generate **one illustration per order for 200 orders**. Use the Spot quota you a
 3. **Prove what happened.** Read the order IDs the replacement worker actually drew from its illustration timings. Compare them with your saved list. Count every ID on both lists as a redraw. Like lesson 3.2, check that the original pictures still have the same file fingerprints after recovery. [Interrupt and resume](../../../../03-batch-media-generation-at-scale/02-spot-and-interruption.md)
 4. **Read the results.** Use [`review_picture` in `batch_costs.py`](../../../../03-batch-media-generation-at-scale/code/batch_costs.py) to review one saved picture. Count saved pictures and judge passes separately. Measure elapsed time from the first submission through the final outcome, including waits. Add GPU costs for every illustration attempt, including the interrupted Job and its replacement, plus the picture review fees. [Cost example](../../../../03-batch-media-generation-at-scale/03-optimizing-cost.md)
 
+### Judge a picture against your own brief
+
+Suppose your storybook prompt asks for a child using their gift. A visible child is part of the order. Pass your checklist as `brief` to replace the Christmas checklist used in the lessons.
+
+In your batch notebook, use the `batch` from submission, the `group_name` you passed to `batch.submit`, the returned `job_id`, and the matching CSV row as `order`. Create the judge once and reuse it across orders.
+
+```python
+from batch_costs import review_picture
+from module2 import live_judge
+
+judge = live_judge()
+brief = (
+    f"Storybook scene: {order['prompt']}\n"
+    f"Must show: a child using this gift: {order['wishlist']}.\n"
+    "Must not show: lettering or logos."
+)
+review = await review_picture(batch, group_name, job_id, order, judge, brief=brief)
+print(order["id"], review["verdict"])
+```
+
 ### Summary.json template
 
 Keep one `summary.json` for the whole run. Replace the placeholders with your results. For `completed_records`, count distinct orders with a complete PNG. For `accepted_illustrations`, count those that passed the judge. Record order IDs in the two interruption lists. If a limit stopped the run, put the reason in `outcome`.

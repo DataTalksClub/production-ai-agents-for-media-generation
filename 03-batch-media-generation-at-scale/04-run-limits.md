@@ -24,6 +24,21 @@ Try the validation cell before launching anything. It blanks the wishlist on a c
 
 ## How a warm worker waits for the notebook
 
+```mermaid
+flowchart TD
+    start["One Spot Job receives all 25 orders"] --> draw["Same worker draws 5 pictures, saves them and waits"]
+    draw --> budget{"Budget available for review?"}
+    budget -->|No| stop["Stop drawing and report the reason"]
+    budget -->|Yes| judge["Judge reviews the 5 saved pictures"]
+    judge --> limits{"Under budget and meeting the acceptance floor?"}
+    limits -->|No| stop
+    limits -->|Yes| more{"Orders left?"}
+    more -->|Yes| draw
+    more -->|No| done["Finish and save the summary"]
+    start -.-> deadline["Deadline applies throughout the Job"]
+    deadline -->|Time runs out| stop
+```
+
 The worker saves `card.json` and `illustration.png` for each child. After five pictures it writes `orders/ready-5` into the run folder in Object Storage. It keeps Sana loaded and waits. The notebook sees the marker, checks its budget and time, and reviews that group of five PNGs. It writes the result to `orders/decision-5`. With the decision `continue`, the same Job draws the next group and writes `ready-10`. Any stop decision tells the worker to exit. The number in each filename is the cumulative count, so a worker waiting for picture ten cannot consume the earlier decision for picture five.
 
 Follow the recorded first checkpoint. Emma, Lucas and Mika earned `PASS`. Noah and Sofia earned `RETRY`. Three of five is 60%, below the shipped 70% floor. The notebook sent `acceptance_rate_below_minimum`, and the worker exited normally before starting picture six. That is why Nebius reports `COMPLETED`. Five PNGs reached storage, three passed, two need another attempt and 20 orders were never started. The GPU remained allocated while the judge reviewed. Its estimated $0.09746 plus $0.00093 for the judge gives $0.09839 before rounding. [Saved verdicts and cost](assets/run-limits/recording.json)

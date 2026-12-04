@@ -10,6 +10,15 @@ If a worker stops after saving Emma’s illustration, what should happen to her 
 
 Use the [module setup](README.md#run-from-your-own-nebius-account) for 3.2. Keep the same run name, project and bucket through cancellation and recovery. After a kernel restart, rerun setup on this computer to resume the unfinished run.
 
+```mermaid
+flowchart TD
+    first["First Spot Job receives all 25 orders"] --> saved["Worker saves 5 PNGs in Object Storage and pauses"]
+    saved --> cancel["Notebook cancels the Job and waits for it to stop"]
+    cancel --> inspect["Notebook checks the saved PNGs and lists the 20 missing orders"]
+    inspect --> replacement["Replacement Spot Job draws only those 20"]
+    replacement --> verify["Check the replacement Job’s drawing timings and the original 5 fingerprints"]
+```
+
 ## Why a Spot worker can disappear
 
 A preemptible VM lets you use spare GPU capacity at the region’s Spot price. Compute can reclaim it, even while it is starting up. The worker loses its in-memory model and any unfinished drawing. A complete PNG already in Object Storage survives. With `--preemptible --follows-spot-price` the Job accepts the current Spot price without setting a maximum. [Nebius Job settings](https://docs.nebius.com/serverless/jobs/manage)

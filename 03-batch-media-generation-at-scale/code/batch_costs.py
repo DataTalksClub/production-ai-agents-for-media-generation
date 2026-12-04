@@ -178,9 +178,17 @@ def validate_png(data: bytes) -> None:
 
 
 async def review_picture(
-    batch: SpotBatch, name: str, job_id: str, kid: Order, judge: Agent
+    batch: SpotBatch,
+    name: str,
+    job_id: str,
+    kid: Order,
+    judge: Agent,
+    *,
+    brief: str | None = None,
 ) -> dict[str, Any]:
-    """Download and validate one draft, then reuse or save its content-matched review."""
+    """Review a saved PNG against the supplied brief, or the lesson's Christmas brief."""
+    if brief is not None and not brief.strip():
+        raise ValueError("Give the judge a non-empty brief.")
     child = kid["id"]
     key = f"{batch.prefix}/{name}/cards/{child}/illustration.png"
     review = PictureReview(id=child, name=kid["name"], job_id=job_id, key=key)
@@ -194,7 +202,8 @@ async def review_picture(
         return review.model_dump(exclude_none=True)
 
     review.image_sha256 = hashlib.sha256(data).hexdigest()
-    brief = picture_brief(kid)
+    if brief is None:
+        brief = picture_brief(kid)
     identity = hashlib.sha256(
         data + brief.encode() + VISION_MODEL.encode() + INSTRUCTIONS.encode()
     ).hexdigest()

@@ -17,7 +17,7 @@ from agent_utils import token_factory_model  # noqa: E402
 TRACES = Path(__file__).resolve().parent / "runs" / "judge"
 VISION_MODEL = "google/gemma-3-27b-it"
 INSTRUCTIONS = (
-    "Review the Christmas card illustration against this order. PASS only if everything "
+    "Review the illustration against the supplied brief. PASS only if everything "
     "under Must show is clearly visible and nothing under Must not show appears. "
     "Otherwise RETRY, list the problems and suggest a fix for the prompt."
 )
