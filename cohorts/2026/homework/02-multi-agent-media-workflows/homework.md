@@ -17,6 +17,8 @@ We'll use the notebooks [`03-gpu-tools.ipynb`](../../../../02-multi-agent-media-
 
 Keep their settings as they are, so don't change the spot H100, Sana, the 832×480 keyframe size and the seed in `gen.py`.
 
+The videos don't show everything the questions use. `MAX_OPTIONS`, the reference verdicts in `CASES` and `Card(max_batches=...)` are only in the notebooks and the lesson pages, so read through the notebooks before you start.
+
 In the 2.3 notebook, replace Emma's idea with this one:
 
 ```python
