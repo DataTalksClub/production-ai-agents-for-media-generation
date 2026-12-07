@@ -1,177 +1,187 @@
 ## Homework 2: Media Agent
 
-> [!NOTE]
-> You need your Homework 1 idea and model, and lessons [2.1](../../../../02-multi-agent-media-workflows/01-environment-preparation.md) to [2.4](../../../../02-multi-agent-media-workflows/04-judge-loop.md). See [Module 2](../../../../02-multi-agent-media-workflows/README.md).
+In this homework, we'll give an agent a GPU. First we'll use a Serverless Endpoint and then a Serverless Job. After that, we'll test a judge and put it in the loop.
+
+We'll use the code from lessons [2.1](../../../../02-multi-agent-media-workflows/01-environment-preparation.md) to [2.4](../../../../02-multi-agent-media-workflows/04-judge-loop.md). You can find all of them in [Module 2](../../../../02-multi-agent-media-workflows/README.md).
+
+> It's possible that your answers won't match exactly. If it's the case, select the closest one.
 
 > [!NOTE]
 > Stop or delete every Endpoint and Job when you're done. A forgotten Endpoint bills while it's `RUNNING`.
 
-In this homework, you turn your Homework 1 generator into an agent, step by step:
-
-- first add a GPU tool
-- add a judge with your test cases
-- generate 5 assets with the judge in the loop
-
 ## Setup
 
-Use the same creative idea and the same model as in [Homework 1](../01-consistent-media-generation-on-serverless-gpus/homework.md). If you skipped it, pick an idea from its list and a model from the [Serverless AI Cookbook templates](https://github.com/nebius/serverless-ai-cookbook/blob/main/templates/README.md).
+We'll start from the project folder you have after 2.3 and 2.4. It should contain `gen.py`, `agent_utils.py`, `gpu_utils.py` and `job_gen.py`, plus the `judge-fixtures/` folder and your `.env`.
 
-Start from your project folder from 2.1 to 2.4: `gen.py`, `agent_utils.py`, `gpu_utils.py` and your `.env`. For the agent, use PydanticAI with Nebius Token Factory as in [2.2](../../../../02-multi-agent-media-workflows/02-agent.md), or any other framework and LLM provider.
+We'll use the notebooks [`03-gpu-tools.ipynb`](../../../../02-multi-agent-media-workflows/code/03-gpu-tools.ipynb) and [`04-judge-loop.ipynb`](../../../../02-multi-agent-media-workflows/code/04-judge-loop.ipynb).
 
+Keep their settings as they are, so don't change the spot H100, Sana, the 832×480 keyframe size and the seed in `gen.py`.
 
-## Question 1. A GPU tool
-
-Give your agent your Homework 1 model as a tool, as in [2.3](../../../../02-multi-agent-media-workflows/03-gpu-tools.md). Pick one:
-
-* **A Serverless Endpoint** the agent starts and stops: `start_endpoint`, a generation tool, `stop_endpoint`
-* **A Serverless Job** that takes the prompts, generates the assets and stops by itself
-
-Your code sets the image, the GPU, spot or on-demand and the token. The agent only sends prompts. Put the cleanup in `finally` around the run, so the Endpoint is stopped or the Job cancelled even when the run breaks.
-
-Which GPU tools did your agent use?
-
-- Serverless Endpoint
-- Serverless Job
-- Both
-
-## Question 2. The media
-
-What media does your agent generate? Name the kind of media and the model, for example "images with Sana".
-
-## Question 3. One asset, one trace
-
-Run the agent on your idea for **one asset**, with `NamedCallback` from 2.2 printing every tool call:
+In the 2.3 notebook, replace Emma's idea with this one:
 
 ```python
-callback = NamedCallback(media_agent)
-
-try:
-    result = await media_agent.run("<your idea>", event_stream_handler=callback)
-finally:
-    stop_endpoints()  # or cancel the Job: your cleanup from 2.3
+IDEA = (
+    "Leo's birthday card. Leo, 9, wished for a red bicycle. Show the bicycle with a big bow "
+    "on its handlebars, on a green lawn on a sunny morning, with balloons tied to a fence "
+    "behind it, in a whimsical children's-book style. "
+    "No people, no faces, no text, no logos."
+)
 ```
 
-Count the `TOOL CALL` lines.
+## Q1. Tool calls with an Endpoint
 
-How many tool calls did the agent make for one asset, and in what order? Format: `N: tool, tool, ...`, for example `3: start_endpoint, generate_image, stop_endpoint`.
+Let's run the media agent from section 1 of the 2.3 notebook with the new idea. Keep `finally: stop_endpoints()` around the run.
 
-## Question 4. Where the time goes
+`NamedCallback` prints a `TOOL CALL` line for every tool call.
 
-Time the same one-asset run. Take the time around the whole run, from the first tool call until the GPU is stopped, and the time inside the generation call:
+How many tool calls did the agent make?
+
+- 1
+- 3
+- 5
+- 7
+
+## Q2. Images from a Job
+
+The Job tool takes at most `MAX_OPTIONS = 4` prompts. Let's see what happens when we ask the agent for more.
+
+In section 2 of the 2.3 notebook, change the first line of `job_instructions`:
 
 ```python
-import time
-
-t0 = time.perf_counter()
-# ... the run from Question 3, with its cleanup
-total_s = time.perf_counter() - t0
+Write 6 different prompts for the idea and generate them with one call to
+generate_keyframe_options.
 ```
 
-For an Endpoint, time the request in your generation tool the same way. For a Job, read the generation time from what the Job script records, as `metrics.json` does in 2.3.
+Now run the Job agent with the new idea and watch the `TOOL CALL` lines. The tool refuses the first call with a `ModelRetry`, and no Job starts for it.
 
-How long did the run take, and how much of it was generation? Format: `total s, generation s`, for example `261, 2`.
+How many images does the agent return in the end?
 
-## Question 5. A brief the judge can check
+- 0
+- 4
+- 6
+- 10
 
-Write a brief for your idea the way [2.4](../../../../02-multi-agent-media-workflows/04-judge-loop.md) does: what the asset **must show** and what it **must not show**. At least 3 items in total. Each one is something a model can check from the asset itself: "a person at the desk" works, "cozy" doesn't.
+## Q3. Cost per image with a Job
 
-What criteria does your judge check? List them.
+`generate_keyframe_options` measures how long the Job ran and keeps it in `seconds`. Let's print this value.
 
-## Question 6. Test the judge before you trust it
+A Job bills only while it runs, and the H100 spot price from 1.5 is $2.07 per hour.
 
-Build the judge: a separate agent with its own instructions, your brief in them, and a typed answer, as in 2.4:
+Now we can compute the cost of one image:
 
 ```python
-class Review(BaseModel):
-    verdict: Literal["PASS", "RETRY"]
-    problems: list[str]
-    fix: str
+job_cost = seconds / 3600 * 2.07
+cost_per_image = job_cost / len(paths)
 ```
 
-The judge sees the asset in a form a model can read: an image, a few frames of a video, or text about an audio asset, such as a transcript of speech.
+What did one image from the Q2 Job cost, in USD?
 
-Now make a small test set, **at least 4 assets**:
+- $0.003
+- $0.03
+- $0.10
+- $0.30
 
-* at least 2 that meet your brief
-* at least 2 that break it. Generate them on purpose: ask for something from your "must not show" list, or leave out something from "must show"
+## Q4. Judging with a shorter brief
 
-You can reuse your Homework 1 assets. Look at each asset yourself and write down your verdict, `PASS` or `RETRY`, before the judge sees it. Then run the judge on each asset once and compare.
+Go back to the 2.4 notebook. The judge only checks what the brief says.
 
-A **false acceptance** is a `PASS` from the judge on an asset you labelled `RETRY`.
-
-How many assets did your judge get right, and how many false acceptances did it make? Format: `right/total, false acceptances`, for example `3/4, 1`.
-
-If the judge makes a false acceptance, fix the brief or the judge's instructions and test again before you go on. Report the first result.
-
-## Question 7. The run: 5 assets with the judge
-
-Put the judge between generation and what you keep:
-
-* The agent turns your idea into prompts and generates **5 assets** with the GPU tool: 5 variations of your idea
-* The judge checks each asset once. On `RETRY`, the agent generates that asset again with the judge's fix
-* At most **2 retries per asset**, 3 generations in all. Your code counts them, not the prompt: after the limit, the tool refuses and the asset is dropped
-* You keep only assets with a `PASS`
-
-Keep a record per asset in your code, not in the agent's answer: how many times it was generated and every verdict.
-
-```python
-@dataclass
-class Asset:
-    generations: int = 0
-    verdicts: list[str] = field(default_factory=list)  # for example ["RETRY", "PASS"]
-```
-
-Start the GPU once for the whole run, not once per asset: every start pays the model load again.
-
-How many generations did the run make in total? Between 5 and 15.
-
-## Question 8. Pass rate
-
-From the same records.
-
-How many of the 5 assets passed on the first generation, and how many passed in the end? Format: `first, final`, for example `3, 5`.
-
-## Question 9. Cost per accepted asset
-
-Take the GPU time the run in Question 7 was billed for: from create to stop for an Endpoint, or the run time of the Job. Use the price per hour your run paid, as in Homework 1. See [Nebius prices](https://nebius.com/prices).
+Remove "readable text or letters" and "logos or brand names" from the "Must not show" line of the brief:
 
 ```text
-run cost = GPU seconds / 3600 × price per hour
-cost per accepted asset = run cost / assets that passed in the end
+Must not show: people or faces
 ```
 
-Leave out the LLM tokens.
+Run the cells from the brief down to the judge again, so `IMAGE_JUDGE` has the new brief.
 
-What was your cost per accepted asset, in USD? If no asset passed, enter `n/a`.
+We want everyone to use the same judge, so set it to the model from 2.2:
 
-## Check that nothing is running
+```python
+image_judge = image_judge_for(token_factory_model(MODEL_NAME))
+```
+
+Run the judge once on each of the 3 test images in `CASES`.
+
+How many of the 3 images got `PASS`?
+
+- 0
+- 1
+- 2
+- 3
+
+## Q5. Judge consistency
+
+Put the full "Must not show" line back into the brief, then run the cells from the brief down to the judge again. Set the judge to `MODEL_NAME` like we did in Q4.
+
+Next, we'll run the judge 5 times on each of the 3 test images in `CASES`, which gives us 15 calls in total.
+
+Let's count the verdicts that match the reference verdict in `CASES`:
+
+```python
+matches = 0
+for name, expected in CASES.items():
+    for _ in range(5):
+        result = await judge(image_judge, FIXTURES / name)
+        matches += result.output.verdict == expected
+```
+
+How many of the 15 verdicts match the reference?
+
+- 5
+- 9
+- 12
+- 15
+
+## Q6. Reviews with one batch
+
+For the last question, we'll run the review-and-retry loop from section 4 of the 2.4 notebook.
+
+This time, give the card only one keyframe batch:
+
+```python
+card = Card(max_batches=1)
+result = await media_agent.run(brief, deps=card, event_stream_handler=NamedCallback(media_agent))
+```
+
+With the replay, the first batch has the two images that break the brief. The tools refuse a second batch and refuse a video without a `PASS`.
+
+How many reviews are in `card.reviews` after the run?
+
+- 1
+- 2
+- 3
+- 4
+
+Check `card.clips` too and see if a video was made.
+
+## Cleanup
+
+When you're done, let's check that nothing is running:
 
 ```bash
 nebius ai endpoint list
 nebius ai job list
 ```
 
-No Endpoint is `RUNNING` and no Job is unfinished. Delete what's left.
+You should see that no Endpoint is `RUNNING` and no Job is unfinished. Delete what's left with the "Clean up" cell from 2.3.
 
 ## Learning in Public
 
-Share your assets and one thing your judge caught, or missed, in a short post. Tag DataTalksClub and Nebius, and submit the post link with your homework. Don't share credentials, Endpoint tokens or bucket keys.
+After the questions, make the agent work for your own idea from Homework 1. Use your model as the GPU tool and give the judge your own brief.
 
-See the [learning in public guide](https://datatalks.club/docs/courses/zoomcamp-logistics/learning-in-public/) for more ideas.
+Write a short post with your assets and something your judge caught or missed. Tag DataTalksClub and Nebius, and submit the post link with your homework. Don't share credentials, Endpoint tokens or bucket keys.
 
-### Example post for LinkedIn
+You can find more ideas in the [learning in public guide](https://datatalks.club/docs/courses/zoomcamp-logistics/learning-in-public/).
+
+You can start from this example post for LinkedIn:
 
 ```text
 Completed Module 2 of Production AI Agents for Generative Media!
 
-I turned my Homework 1 generator into an agent: it generates <media> on a serverless GPU,
-and a separate judge checks each asset against <N> criteria before I keep it.
+I gave an agent its own GPU: it starts a serverless Endpoint, generates an image and stops it,
+or runs a Job that makes several images and stops by itself. One image from a Job cost $<X>.
 
-My run: 5 assets, <G> generations, <F> passed on the first try, <P> in the end.
-One accepted asset cost $<X>.
-On my test set the judge got <R> of <T> right.
-
-What surprised me: <one thing the judge caught, or missed>.
+Then a separate judge checks each image against a brief before anything is kept.
+On my own idea, the judge <caught / missed>: <one thing>.
 
 My code: <LINK>
 
@@ -180,6 +190,8 @@ My code: <LINK>
 
 ## Submit the results
 
-* Submit your results here: https://courses.datatalks.club/production-ai-agents-generative-media/homework/module2
-* Add the link to your code: the agent, the judge and the test set with your labels
-* All questions are about your own run. Any honest answer counts.
+When you have all the answers, submit them on the course platform:
+
+* Submit your results in the [homework form](https://courses.datatalks.club/production-ai-agents-generative-media/homework/module2)
+* Add the link to your code, which is the notebooks with your runs
+* It's possible that your answers won't match exactly. If it's the case, select the closest one.

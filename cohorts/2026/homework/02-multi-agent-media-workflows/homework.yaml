@@ -14,55 +14,91 @@ form:
 questions:
   - content_id: 64d171b3-856e-4500-b938-31fea7496562
     id: q1
-    type: free_form
+    type: multiple_choice
     answer_type: any
-    prompt: "Which GPU tools did your agent use? Options: Serverless Endpoint, Serverless Job, Both."
+    prompt: "How many tool calls did the agent make?"
+    options:
+      - id: q1-1
+        label: "1"
+      - id: q1-3
+        label: "3"
+      - id: q1-5
+        label: "5"
+      - id: q1-7
+        label: "7"
     points: 1
   - content_id: 7ef49b50-f5fa-4d41-bd9a-5a416d691df5
     id: q2
-    type: free_form
+    type: multiple_choice
     answer_type: any
-    prompt: "What media does your agent generate? Name the kind of media and the model, for example \"images with Sana\"."
+    prompt: "How many images does the agent return in the end?"
+    options:
+      - id: q2-0
+        label: "0"
+      - id: q2-4
+        label: "4"
+      - id: q2-6
+        label: "6"
+      - id: q2-10
+        label: "10"
     points: 1
   - content_id: 043eef14-3f54-4019-a16d-2eee78116440
     id: q3
-    type: free_form
+    type: multiple_choice
     answer_type: any
-    prompt: "How many tool calls did the agent make for one asset, and in what order? Format: `N: tool, tool, ...`, for example `3: start_endpoint, generate_image, stop_endpoint`."
+    prompt: "What did one image from the Q2 Job cost, in USD?"
+    options:
+      - id: q3-0-003
+        label: "$0.003"
+      - id: q3-0-03
+        label: "$0.03"
+      - id: q3-0-10
+        label: "$0.10"
+      - id: q3-0-30
+        label: "$0.30"
     points: 1
   - content_id: 6e9579d6-c860-4475-a608-234b78028430
     id: q4
-    type: free_form
+    type: multiple_choice
     answer_type: any
-    prompt: "How long did the one-asset run take, and how much of it was generation? Format: `total s, generation s`, for example `261, 2`."
+    prompt: "How many of the 3 images got PASS?"
+    options:
+      - id: q4-0
+        label: "0"
+      - id: q4-1
+        label: "1"
+      - id: q4-2
+        label: "2"
+      - id: q4-3
+        label: "3"
     points: 1
   - content_id: ae66eaa8-e0c9-45a8-9fcb-e69e6f4795fb
     id: q5
-    type: free_form_long
+    type: multiple_choice
     answer_type: any
-    prompt: "What criteria does your judge check? List them."
+    prompt: "How many of the 15 verdicts match the reference?"
+    options:
+      - id: q5-5
+        label: "5"
+      - id: q5-9
+        label: "9"
+      - id: q5-12
+        label: "12"
+      - id: q5-15
+        label: "15"
     points: 1
   - content_id: 05b267db-de8b-4005-a65f-c4c17518e63d
     id: q6
-    type: free_form
+    type: multiple_choice
     answer_type: any
-    prompt: "How many assets of your test set did your judge get right, and how many false acceptances did it make? Format: `right/total, false acceptances`, for example `3/4, 1`."
-    points: 1
-  - content_id: 8655813e-c68a-4452-b85f-07b7b165a62c
-    id: q7
-    type: free_form
-    answer_type: any
-    prompt: "How many generations did the 5-asset run make in total? Between 5 and 15."
-    points: 1
-  - content_id: 8112f2d7-f4da-4d39-ac59-a5396990d2ad
-    id: q8
-    type: free_form
-    answer_type: any
-    prompt: "How many of the 5 assets passed on the first generation, and how many passed in the end? Format: `first, final`, for example `3, 5`."
-    points: 1
-  - content_id: 3768d8fa-da4c-47a0-8405-79e291b94cee
-    id: q9
-    type: free_form
-    answer_type: any
-    prompt: "What was your cost per accepted asset, in USD? If no asset passed, enter `n/a`."
+    prompt: "How many reviews are in card.reviews after the run?"
+    options:
+      - id: q6-1
+        label: "1"
+      - id: q6-2
+        label: "2"
+      - id: q6-3
+        label: "3"
+      - id: q6-4
+        label: "4"
     points: 1
