@@ -196,6 +196,6 @@ My code: <LINK>
 
 When you have all the answers, submit them on the course platform:
 
-* Submit your results in the [homework form](https://courses.datatalks.club/production-ai-agents-generative-media/homework/module2)
+* Submit your results in the [homework form](https://datatalks.club/courses/production-ai-agents-generative-media/2026/homework/module2)
 * Add the link to your code, which is the notebooks with your runs
 * It's possible that your answers won't match exactly. If it's the case, select the closest one.

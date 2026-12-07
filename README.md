@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-<b>Starts Mon 16 Nov 2026 · <a href="https://courses.datatalks.club/register/production-ai-agents-generative-media/">Apply here</a></b>
+<b>Starts Mon 16 Nov 2026 · <a href="https://datatalks.club/courses/production-ai-agents-generative-media#register">Apply here</a></b>
 </p>
 
 <p align="center">
-  <a href="https://courses.datatalks.club/register/production-ai-agents-generative-media/"><img src="https://img.shields.io/badge/Apply-Free%20live%20cohort-2ea44f?style=for-the-badge" alt="Apply for the free live cohort"></a>
+  <a href="https://datatalks.club/courses/production-ai-agents-generative-media#register"><img src="https://img.shields.io/badge/Apply-Free%20live%20cohort-2ea44f?style=for-the-badge" alt="Apply for the free live cohort"></a>
 </p>
 
 <p align="center">
@@ -27,10 +27,10 @@
 | Resource | Link |
 |----------|------|
 | Course materials | [GitHub repository](https://github.com/DataTalksClub/production-ai-agents-for-media-generation) |
-| Apply | [Application form](https://courses.datatalks.club/register/production-ai-agents-generative-media/) |
+| Apply | [Application form](https://datatalks.club/courses/production-ai-agents-generative-media#register) |
 | Video lectures | [YouTube playlist](https://www.youtube.com/playlist?list=PLC73BZc0zZKM) · [Course launch stream](https://www.youtube.com/watch?v=Y5__PUmOTdg) · [Pre-course Q&A](https://www.youtube.com/watch?v=iACtrkiXndw) |
 | Documentation | [Production AI Agents for Generative Media](https://datatalks.club/docs/courses/production-ai-agents-generative-media/) |
-| Course platform (deadlines, homework) | [courses.datatalks.club](https://courses.datatalks.club/production-ai-agents-generative-media/) |
+| Course platform (deadlines, homework) | [datatalks.club/courses](https://datatalks.club/courses/production-ai-agents-generative-media/2026) |
 | Slack channel | [#course-ai-mediagen](https://app.slack.com/client/T01ATQK62F8/C0CEG1BUDKL) |
 | FAQ | [FAQ document](https://datatalks.club/faq/production-ai-agents-generative-media.html) |
 | GPU credits | [Nebius AI Builder Program](https://dev.nebius.com/builders) |
@@ -57,7 +57,7 @@ Media agents are an engineering problem, not a prompting problem. In this course
 * How to add evals, tracing and SLOs so you can say what a media agent costs and when it is good enough to ship
 * Optional: how to fine-tune a LoRA for a consistent style and keep it only if it passes a regression gate
 
-**Want to build it with the cohort?** [Apply for free](https://courses.datatalks.club/register/production-ai-agents-generative-media/).
+**Want to build it with the cohort?** [Apply for free](https://datatalks.club/courses/production-ai-agents-generative-media#register).
 
 ## Dates
 
@@ -81,7 +81,7 @@ All session recordings are collected in the [YouTube playlist](https://www.youtu
 
 Materials and dates may change.
 
-Module 1 runs three weeks, so you can still apply after the course starts on Mon 16 Nov. [Apply here](https://courses.datatalks.club/register/production-ai-agents-generative-media/).
+Module 1 runs three weeks, so you can still apply after the course starts on Mon 16 Nov. [Apply here](https://datatalks.club/courses/production-ai-agents-generative-media#register).
 
 ## Modules
 
@@ -162,7 +162,7 @@ Your project needs:
 
 Ideas: a marketing studio, podcast producer, video localization, storybook generator, product ad agent or paper-to-explainer video.
 
-Already have an idea? Tell us what you're building, and [apply](https://courses.datatalks.club/register/production-ai-agents-generative-media/).
+Already have an idea? Tell us what you're building, and [apply](https://datatalks.club/courses/production-ai-agents-generative-media#register).
 
 Share your progress as you go: see [Learning in public](learning-in-public.md).
 
@@ -187,13 +187,13 @@ Prior LLM or MLOps course experience helps but isn't required.
 
 **Not covered:** diffusion maths, training foundation models, deep fine-tuning (Module 4 covers only optional LoRA style tuning from a prepared recipe), CUDA, Kubernetes, RAG, LLM fundamentals.
 
-**Sounds like you?** [Apply for free](https://courses.datatalks.club/register/production-ai-agents-generative-media/).
+**Sounds like you?** [Apply for free](https://datatalks.club/courses/production-ai-agents-generative-media#register).
 
 ## How to Join
 
 The course is free. Seats in the live cohort are limited, so it is application only.
 
-1. [Apply here](https://courses.datatalks.club/register/production-ai-agents-generative-media/) and tell us what you are building.
+1. [Apply here](https://datatalks.club/courses/production-ai-agents-generative-media#register) and tell us what you are building.
 2. We review every application, usually within 2 business days.
 3. Approved applicants join the live cohort: shared deadlines, peer-reviewed homework and the capstone.
 4. Get GPU credits through the [Nebius AI Builder Program](https://dev.nebius.com/builders).
@@ -256,7 +256,7 @@ People behind this course:
 No GPU or cluster to manage: the models run as Jobs and Endpoints on Nebius Serverless AI. Applicants get GPU credits through the [Nebius AI Builder Program](https://dev.nebius.com/builders); usage beyond the credits is billed to your account. If you follow along without applying, you need your own GPU access.
 
 **Can I join after the course starts?**
-Yes. Module 1 runs for three weeks, so late joiners can catch up. [Apply here](https://courses.datatalks.club/register/production-ai-agents-generative-media/).
+Yes. Module 1 runs for three weeks, so late joiners can catch up. [Apply here](https://datatalks.club/courses/production-ai-agents-generative-media#register).
 
 **Do I have to attend live sessions?**
 No. Lectures are pre-recorded, and live classes aren't mandatory. The pre-course Live Q&A, the course launch and the weekly office hour are live.
@@ -275,5 +275,5 @@ Open-weights models come with their own licences. Check each model's licence bef
 Join the [DataTalks.Club Slack](https://datatalks.club/slack.html) and ask questions in the [#course-ai-mediagen](https://app.slack.com/client/T01ATQK62F8/C0CEG1BUDKL) channel. See also the [FAQ](https://datatalks.club/faq/production-ai-agents-generative-media.html) and the [course docs](https://datatalks.club/docs/courses/production-ai-agents-generative-media/). Bring questions to the weekly live office hour.
 
 <p align="center">
-  <a href="https://courses.datatalks.club/register/production-ai-agents-generative-media/"><img src="https://img.shields.io/badge/Apply-Free%20live%20cohort-2ea44f?style=for-the-badge" alt="Apply for the free live cohort"></a>
+  <a href="https://datatalks.club/courses/production-ai-agents-generative-media#register"><img src="https://img.shields.io/badge/Apply-Free%20live%20cohort-2ea44f?style=for-the-badge" alt="Apply for the free live cohort"></a>
 </p>
