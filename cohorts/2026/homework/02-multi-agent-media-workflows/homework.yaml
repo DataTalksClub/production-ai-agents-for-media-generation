@@ -31,7 +31,7 @@ questions:
     id: q2
     type: multiple_choice
     answer_type: any
-    prompt: "How many images does the agent return in the end?"
+    prompt: "How many images did the Jobs make (len(options))?"
     options:
       - id: q2-0
         label: "0"

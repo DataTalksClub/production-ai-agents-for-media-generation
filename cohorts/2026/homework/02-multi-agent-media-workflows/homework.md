@@ -54,7 +54,9 @@ generate_keyframe_options.
 
 Now run the Job agent with the new idea and watch the `TOOL CALL` lines. The tool refuses the first call with a `ModelRetry`, and no Job starts for it.
 
-How many images does the agent return in the end?
+The Job tool adds every image it makes to the `options` list, so check `len(options)` after the run.
+
+How many images did the Jobs make?
 
 - 0
 - 4
