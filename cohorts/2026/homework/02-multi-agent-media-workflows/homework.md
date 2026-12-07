@@ -2,13 +2,15 @@
 
 > [!NOTE]
 > You need your Homework 1 idea and model, and lessons [2.1](../../../../02-multi-agent-media-workflows/01-environment-preparation.md) to [2.4](../../../../02-multi-agent-media-workflows/04-judge-loop.md). See [Module 2](../../../../02-multi-agent-media-workflows/README.md).
+
+> [!NOTE]
 > Stop or delete every Endpoint and Job when you're done. A forgotten Endpoint bills while it's `RUNNING`.
 
-In this homework, you turn your Homework 1 generator into an agent, step by step: first a GPU tool, then a judge you test on assets you labelled yourself, then a run of 5 assets where the judge decides what you keep.
+In this homework, you turn your Homework 1 generator into an agent, step by step:
 
-Every step ends with a question. You answer it with a number or a line from your own run.
-
-> Your numbers will differ from everyone else's: the idea, the model and the GPU are yours. Any honest answer counts.
+- first add a GPU tool
+- add a judge with your test cases
+- generate 5 assets with the judge in the loop
 
 ## Setup
 
@@ -16,7 +18,6 @@ Use the same creative idea and the same model as in [Homework 1](../01-consisten
 
 Start from your project folder from 2.1 to 2.4: `gen.py`, `agent_utils.py`, `gpu_utils.py` and your `.env`. For the agent, use PydanticAI with Nebius Token Factory as in [2.2](../../../../02-multi-agent-media-workflows/02-agent.md), or any other framework and LLM provider.
 
-Sana images are the cheapest path: the tools from 2.3 work as they are. With video, judge the keyframe or a few frames, and make 3 assets in Question 7 instead of 5.
 
 ## Question 1. A GPU tool
 
