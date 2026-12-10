@@ -32,9 +32,9 @@ For Standard capstones, use the [11-area peer-review rubric](#peer-review-rubric
 
 ## Timeline
 
-* Start: Module 1 (two weeks, Mon 16 – Sun 29 Nov 2026) — pick your records, get the first GPU generation working, and fill in the [Capstone Proposal Template](proposal-template.md)
-* Modules 2–4 (weekly): Mon 30 Nov – Sun 20 Dec 2026
-* Teaching ends: Sun 20 Dec 2026
+* Start: Module 1 (three weeks, Mon 16 Nov – Sun 6 Dec 2026) — pick your records, get the first GPU generation working, and fill in the [Capstone Proposal Template](proposal-template.md)
+* Modules 2–4 (weekly): Mon 7 – Sun 27 Dec 2026
+* Teaching ends: Sun 27 Dec 2026
 * Attempt 1: submit by 15 Jan 2027; complete peer reviews by 22 Jan 2027
 * Attempt 2: submit by 29 Jan 2027; complete final peer reviews by 5 Feb 2027
 * Submission and peer-review deadlines are 23:59:59 UTC on the dates above.
