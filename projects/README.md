@@ -2,6 +2,13 @@
 
 Build a production multimodal agent and share it publicly. The capstone starts in Module 1 and has its first submission deadline on **15 Jan 2027**.
 
+## Two tracks
+
+Pick one track for your capstone. Both tracks have the same two core criteria: the project runs on **Nebius Serverless AI** and it **generates media** (image, video or audio). Both are open-source and shared publicly.
+
+* **Standard track**: a project that follows the course modules. It meets the requirements below.
+* **Research track**: a more ambitious project built around experiments, for example optimising the media models you use. You have more freedom in how you build it, but it still runs on Nebius Serverless AI and generates media.
+
 ## Requirements
 
 * A production multimodal agent that uses **at least 2 GPU media models** (any combination of image, video, audio)
@@ -19,7 +26,7 @@ Bring your own records: a CSV or JSONL file with an id column. Records go in, ge
 
 ## Review
 
-* Capstones are **peer-reviewed** against an 8-area rubric (covering the system, agent and media layers plus cost, reliability, observability, reproducibility and presentation)
+* Capstones are **peer-reviewed** against an 11-area rubric (covering the problem description, the system and agent layers, image, audio and video generation, plus cost, reliability, observability, reproducibility and presentation)
 * To pass, submit your project, review peers, and share your work publicly
 
 ## Timeline
@@ -35,6 +42,12 @@ Bring your own records: a CSV or JSONL file with an id column. Records go in, ge
 
 Peers score each area 0, 1 or 2.
 
+**Problem description**
+
+* 0: The problem is not described.
+* 1: The problem is described briefly, but it is not clear who the user is or what the generated media is for.
+* 2: The problem is described clearly: who the user is, what media each run produces and why it matters.
+
 **System**
 
 * 0: There is no working end-to-end system that takes records in and produces media out on Nebius Serverless AI.
@@ -47,11 +60,23 @@ Peers score each area 0, 1 or 2.
 * 1: There is an agent, but it has fewer than two tools, or it does not orchestrate GPU work.
 * 2: An agent with at least two tools orchestrates long-running GPU jobs, with job IDs and persisted state, not only blocking calls.
 
-**Media**
+**Image generation**
 
-* 0: No GPU media models are used, or only one model is used.
-* 1: Two or more GPU media models are used, but generated assets are missing or are not stored in object storage.
-* 2: At least two GPU media models (image, video or audio) are used, and assets are stored in object storage.
+* 0: No GPU image model is used.
+* 1: A GPU image model is used, but generated images are missing or are not stored in object storage.
+* 2: A GPU image model generates images for the run, and they are stored in object storage.
+
+**Audio generation**
+
+* 0: No GPU audio model is used.
+* 1: A GPU audio model is used, but generated audio is missing or is not stored in object storage.
+* 2: A GPU audio model generates audio for the run, and it is stored in object storage.
+
+**Video generation**
+
+* 0: No GPU video model is used.
+* 1: A GPU video model is used, but generated videos are missing or are not stored in object storage.
+* 2: A GPU video model generates videos for the run, and they are stored in object storage.
 
 **Cost**
 
