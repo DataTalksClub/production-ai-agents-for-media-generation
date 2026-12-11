@@ -347,7 +347,7 @@ nebius ai job create --dry-run --name "$RUN_ID" --image "$WORKER_IMAGE" \
   --disk-size 500Gi \
   --preemptible --follows-spot-price \
   --timeout 2h --restart-policy never \
-  --volume "$BUCKET:/data:rw" \
+  --volume "s3://$BUCKET:/data:rw" \
   --container-command bash --args "-c 'python /app/batch_inference.py --kids /data/inputs/kids.csv --n 10 --out /data/runs/batch_inference/$RUN_ID --region eu-north1 --platform gpu-h100-sxm --preset 1gpu-16vcpu-200gb --billing preemptible'"
 ```
 
@@ -356,7 +356,7 @@ nebius ai job create --dry-run --name "$RUN_ID" --image "$WORKER_IMAGE" \
 - **`--preemptible --follows-spot-price`**: a preemptible GPU at the current spot price, the default from [Pick the price](#pick-the-price). If Compute stops the VM, the Job ends in `ERROR` and isn't retried: run it again. [Jobs: manage](https://docs.nebius.com/serverless/jobs/manage), [auto-restarts](https://docs.nebius.com/serverless/jobs/auto-restarts)
 - **`--timeout 2h`** is the hard stop if anything hangs. The shortest allowed is `1h`. Ten kids (`--n 10`) take about 35 minutes, so `2h` leaves room. 
 - **`--restart-policy never`**: a failed run fails once, it doesn't loop.
-- **`--volume "$BUCKET:/data:rw"`** mounts your bucket into the container at `/data`, for reading and writing. The script reads the kids from `/data/inputs/kids.csv`, the file you uploaded. Whatever it saves under `/data` is in S3.
+- **`--volume "s3://$BUCKET:/data:rw"`** mounts your bucket into the container at `/data`, for reading and writing. The script reads the kids from `/data/inputs/kids.csv`, the file you uploaded. Whatever it saves under `/data` is in S3.
 
 Then run the same command without `--dry-run`. It prints the Job's ID.
 
