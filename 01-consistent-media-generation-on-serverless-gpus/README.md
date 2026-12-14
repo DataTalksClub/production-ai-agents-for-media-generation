@@ -134,4 +134,5 @@ Spot prices change every 15 minutes and aren't capped, so a preemptible run can 
 
 Did you take notes? You can share them here:
 
+* Creating endpoint WebUI may refer to probably outdated container image, e.g. template for Sana had image reference `cr.eu-north1.nebius.cloud/e00gw2b7v3pxetvpy7/sana-serve:d315ae1` which caused CUDA error while latest commit in the [Nebius' AI cookbook](https://github.com/nebius/serverless-ai-cookbook/tree/main/templates/endpoint-sana) had `6461570` for Sana, spawning an endpoint with `6461570` fixed the error
 * Add your notes here!
