@@ -40,7 +40,7 @@ cost_per_accepted_asset_usd:  { max: 0.012, why: "the budget allows $12 per 1,00
 uv run python 04-evaluation-observability-production/code/slo.py --check --run <your Module 3 run folder>
 ```
 
-It reads `trace_metrics.json` from lesson 4.3 when it exists, and works the numbers out from the run's files otherwise. It prints a three-row table, writes it into `runs/04-evaluation-observability-production/<run_id>/slo.md`, and exits with 1 when a target is missed, so a script can stop on it. A missing number counts as a fail.
+It reads `trace_metrics.json` from lesson 4.3 when it exists, and works the numbers out from the run's files otherwise. It prints a three-row table, writes it into `runs/04-evaluation-observability-production/<run_id>/slo.md`, and exits with 1 when a target is missed, so a script can stop on it. A missing number counts as a fail. Run the secrets scan (under Permissions below) first: `slo.md` includes its result.
 
 | Target | Threshold | Reference run `[measured 2026-12-07, eu-north1, gpu-h100-sxm Spot]` | Result |
 |---|---|---|---|
@@ -112,7 +112,7 @@ Ours is **no-go**. The judge accepted 0 of 25 pictures: every one has a painted 
 1. Run `scan_secrets.py` on your run folder first: `slo.py` picks up its result.
 2. Set your own targets in `slo.yaml`, each with its reason, and run `slo.py --check` on your run.
 3. Fill in `readiness.md`: the notebook copies it to `runs/04-evaluation-observability-production/<run_id>/`. Every row needs evidence, and every red row an owner and a date.
-4. Write your decision in `slo.md`.
+4. Write your decision under "Go / no-go decision" in `slo.md`, and the same decision on the last line of `readiness.md`.
 5. Fill in [code/capstone_brief.md](code/capstone_brief.md) (one page) and put it in your capstone. Reviewers score evaluation, reliability, and observability and SLO from it.
 
 <!-- nav:start -->

@@ -37,5 +37,5 @@ Go / go with conditions / no-go, and why, in two or three sentences.
 
 ## Known risks
 
-Up to three, each with what you would do about it. For example: the most expensive step and how to
+Your main ones, each with what you would do about it. For example: the most expensive step and how to
 cut it; a model whose licence limits use; a failure class the judge misses.

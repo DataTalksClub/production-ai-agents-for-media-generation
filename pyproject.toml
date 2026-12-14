@@ -29,7 +29,7 @@ gpu = [
     "sentencepiece>=0.2,<0.3",
     "protobuf>=5,<8",
 ]
-tracing = ["mlflow==3.18.0"]  # lessons 4.3 and 4.4
+tracing = ["mlflow==3.18.0"]  # lesson 4.3 (MLflow traces)
 dev = ["pytest>=8.0,<9", "ruff>=0.4,<1"]
 
 [project.scripts]

@@ -86,9 +86,9 @@ aws s3 sync s3://$BUCKET/runs/03-batch-media-generation-at-scale/<run_id>/ <your
 uv run --extra tracing python 04-evaluation-observability-production/code/judge_live.py --run <your Module 3 run folder>
 ```
 
-It uses Module 3's judge (the same model, instructions, Review schema and brief) on up to 3 pictures that have no review yet, and saves each review where Module 3 saves it. Open the experiment `<run_id>-live-judge`: each trace shows the judge span, the agent run and the model request, with the picture, the answer, the tokens and the time. One review took about 2 s and 334 + 109 tokens `[measured 2026-12-14, Token Factory, google/gemma-3-27b-it]`. It needs `NEBIUS_API_KEY`, as in Module 3.
+It uses Module 3's judge (the same model, instructions, Review schema and brief) on up to 3 pictures that have no review yet, and saves each review where Module 3 saves it; reload the run with `trace_run.py --replace` afterwards (the script prints the command). If every picture already has a review, it judges the first 3 again for the trace only and saves nothing. Open the experiment `<run_id>-live-judge`: each trace shows the judge span, the agent run and the model request, with the picture, the answer, the tokens and the time. One review took about 2 s and 334 + 109 tokens `[measured 2026-12-14, Token Factory, google/gemma-3-27b-it]`. It needs `NEBIUS_API_KEY`, as in Module 3.
 
-If your run has pictures without a review (for example, because the judge failed during Homework 3), `judge_live.py --all` reviews every one of them; 200 pictures cost about $0.013 at the judge's token price (334 + 109 tokens each `[measured 2026-12-14, Token Factory, google/gemma-3-27b-it]`). Then reload with `trace_run.py --replace`.
+If your run has pictures without a review (for example, because the judge failed during Homework 3), `judge_live.py --all` reviews every one of them; 200 pictures cost about $0.013 at the judge's token price (334 + 109 tokens each `[measured 2026-12-14, Token Factory, google/gemma-3-27b-it]`). Then reload with `trace_run.py --replace`. In the notebook this step is off until you set `JUDGE_LIVE = True`.
 
 ```mermaid
 flowchart TD

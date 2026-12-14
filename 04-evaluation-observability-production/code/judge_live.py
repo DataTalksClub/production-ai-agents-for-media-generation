@@ -10,7 +10,8 @@ output sends two system messages, which Token Factory rejects with HTTP 400.
 MLflow's PydanticAI tracing records every call as it happens: the request with the picture, the
 answer, tokens and time. Each review is saved where Module 3 saves it,
 `reviews/<group>/<id>/<hash>.json`, so trace_run.py picks it up. Existing reviews are never
-changed. Needs NEBIUS_API_KEY (Module 2's code/.env, or your environment). Default: 3 pictures;
+changed: if every picture has one, it judges the first 3 again for the trace only and saves nothing.
+Needs NEBIUS_API_KEY (Module 2's code/.env, or your environment). Default: 3 pictures;
 --all reviews every picture that has no review.
 """
 
@@ -65,8 +66,10 @@ def unreviewed(root: Path) -> list[tuple[str, Path]]:
     ]
 
 
-async def review(judge: Agent, run: RunFolder, group: str, png: Path) -> dict[str, Any]:
-    """Judge one picture inside a traced span and save the review as Module 3 does."""
+async def review(
+    judge: Agent, run: RunFolder, group: str, png: Path, save: bool = True
+) -> dict[str, Any]:
+    """Judge one picture inside a traced span; save the review as Module 3 does if `save`."""
     order = json.loads((png.parent / "card.json").read_text())["kid"]
     data = png.read_bytes()
     checklist = brief(order)
@@ -92,15 +95,19 @@ async def review(judge: Agent, run: RunFolder, group: str, png: Path) -> dict[st
         except UnexpectedModelBehavior as exc:  # as Module 3: an answer that is not a Review
             result.update(verdict="UNPARSEABLE", reasons=[str(exc)], tokens_in=0, tokens_out=0)
         span.set_outputs({k: result.get(k) for k in ("verdict", "reasons", "fix")})
+    if not save:
+        return result
     path = run.path / "reviews" / group / order["id"] / f"{identity}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2) + "\n")
     return result
 
 
-async def judge_all(run: RunFolder, todo: list[tuple[str, Path]]) -> list[dict[str, Any]]:
+async def judge_all(
+    run: RunFolder, todo: list[tuple[str, Path]], save: bool
+) -> list[dict[str, Any]]:
     judge = make_judge()
-    return [await review(judge, run, group, png) for group, png in todo]
+    return [await review(judge, run, group, png, save) for group, png in todo]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -111,22 +118,28 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     run = load(args.run)
-    todo = unreviewed(run.path)
-    if not todo:
+    todo, save = unreviewed(run.path), True
+    if not todo and args.all:
         print(f"Every picture in {run.run_id} has a review already. Nothing to judge.")
         return 0
+    if not todo:  # nothing missing: judge a few again, for the trace only
+        pictures = sorted(run.path.glob("*/cards/*/illustration.png"))
+        todo, save = [(png.parents[2].name, png) for png in pictures], False
+        print("Every picture has a review: judging some again for the trace only (nothing saved).")
     todo = todo if args.all else todo[: args.limit]
     uri = tracking_uri()
     experiment = mlflow.set_experiment(f"{run.run_id}-live-judge")
     mlflow.pydantic_ai.autolog()  # every model call becomes a span, with its messages and tokens
     print(f"Judging {len(todo)} pictures of {run.run_id} with {VISION_MODEL}, traced live.")
-    for r in asyncio.run(judge_all(run, todo)):
+    for r in asyncio.run(judge_all(run, todo, save)):
         print(f"  {r['id']}: {r['verdict']}  {'; '.join(r.get('reasons') or [])[:100]}")
-    print(
-        f"Saved under {run.path / 'reviews'}. Still without a review: {len(unreviewed(run.path))}."
-    )
-    print("Reload the run's traces so they include the new reviews:")
-    print(f"  uv run --extra tracing python {MODULE}/code/trace_run.py --run {args.run} --replace")
+    if save:
+        left = len(unreviewed(run.path))
+        print(f"Saved under {run.path / 'reviews'}. Still without a review: {left}.")
+        print("Reload the run's traces so they include the new reviews:")
+        print(
+            f"  uv run --extra tracing python {MODULE}/code/trace_run.py --run {args.run} --replace"
+        )
     if uri.startswith("http"):
         url = f"{safe_uri(uri).rstrip('/')}/#/experiments/{experiment.experiment_id}/traces"
         print(f"Open the live traces: {url}")
