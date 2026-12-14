@@ -70,7 +70,7 @@ It writes `secrets_scan.json` and exits with 1 on a hit. A hit is reported by fi
 
 ## Model licences
 
-May we use each model for this purpose? [code/licences.md](code/licences.md) has one line per course model, read from the model cards on 2026-11-19 and rated against this course's purpose: **research and education, not commercial use**. One of ours needs a closer look: the image model's card (Sana) says "intended for research purposes only". That fits this course, and it would rule Sana out for a commercial product. Module 3's judge, Gemma 3, has its own row. Check the cards again on the day you fill in your own table.
+May we use each model for this purpose? [code/licences.md](code/licences.md) has one line per course model, read from the model cards on 2026-11-19 (Gemma's terms on 2026-12-08) and rated against this course's purpose: **research and education, not commercial use**. One of ours needs a closer look: the image model's card (Sana) says "intended for research purposes only". That fits this course, and it would rule Sana out for a commercial product. Module 3's judge, Gemma 3, has its own row. Check the cards again on the day you fill in your own table.
 
 ## AI-content marking
 
@@ -115,7 +115,6 @@ Ours is **no-go**. The judge accepted 0 of 25 pictures: every one has a painted 
 4. Write your decision in `slo.md`.
 5. Fill in [code/capstone_brief.md](code/capstone_brief.md) (one page) and put it in your capstone. Reviewers score evaluation, reliability, and observability and SLO from it.
 
-<!-- Course-repository navigation: ../projects/README.md (capstone) exists only there. -->
 <!-- nav:start -->
 [← Previous: 4.3 Tracing Runs with MLflow](03-tracing-mlflow.md) · [Next: Capstone Project: Production Multimodal Agent →](../projects/README.md)
 <!-- nav:end -->

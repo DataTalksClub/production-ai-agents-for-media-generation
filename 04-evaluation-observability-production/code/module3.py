@@ -4,7 +4,7 @@ Module 3 keeps a run in two places. Your local folder (`03-.../code/runs/<projec
 has `summary.json`, `before-resume.json` and the judge's reviews in `reviews/<group>/<id>/*.json`.
 The bucket prefix (`runs/03-batch-media-generation-at-scale/<run_id>/`) has, per Job group,
 `<group>/cards/<id>/illustration.png` and, if the Job finished, `<group>/metrics_batch.json`.
-Copy the bucket prefix into the local folder once (code/README.md) and point M4 at that folder.
+Copy the bucket prefix into the local folder once (code/README.md) and point Module 4 at that folder.
 
 Each picture becomes one record with three steps: `text` and `image` on the GPU worker, then
 `judge`. Times come from the worker's `metrics_batch.json`: its start, the model load, then each

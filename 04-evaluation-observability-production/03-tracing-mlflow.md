@@ -88,7 +88,7 @@ uv run --extra tracing python 04-evaluation-observability-production/code/judge_
 
 It uses Module 3's judge (the same model, instructions, Review schema and brief) on up to 3 pictures that have no review yet, and saves each review where Module 3 saves it. Open the experiment `<run_id>-live-judge`: each trace shows the judge span, the agent run and the model request, with the picture, the answer, the tokens and the time. One review took about 2 s and 334 + 109 tokens `[measured 2026-12-14, Token Factory, google/gemma-3-27b-it]`. It needs `NEBIUS_API_KEY`, as in Module 3.
 
-If your run has pictures without a review (for example, because the judge failed during Homework 3), `judge_live.py --all` reviews every one of them; 200 pictures cost about $0.015 at the judge's token price. Then reload with `trace_run.py --replace`.
+If your run has pictures without a review (for example, because the judge failed during Homework 3), `judge_live.py --all` reviews every one of them; 200 pictures cost about $0.013 at the judge's token price (334 + 109 tokens each `[measured 2026-12-14, Token Factory, google/gemma-3-27b-it]`). Then reload with `trace_run.py --replace`.
 
 ```mermaid
 flowchart TD
@@ -105,7 +105,7 @@ Open your most expensive picture in the MLflow UI (the experiment named after yo
 | Question | Where to look |
 |---|---|
 | What happened to this picture? | The trace's steps in order, its `status` tag, the judge feedback and its suggested fix |
-| Where did the time go? | The step durations: in the reference run an image takes about 0.8 s, and `k06`, the first after the model load, 6.5 s |
+| Where did the time go? | The step durations (from the reference run's `metrics_batch.json`): an image takes about 0.8 s, and `k06`, the first after the model load, 6.5 s |
 | Where did the money go? | `cost_usd` on each step, and the fixed-cost trace: here 97% of the cost |
 | What failed? | Pictures whose `status` is `rejected` (here all 25: none passed the judge) or `unreviewed`, and steps with status ERROR |
 
@@ -140,7 +140,6 @@ For your capstone agent, trace it live the way [code/judge_live.py](code/judge_l
 
 **Before you leave:** run `mlflow_devlab.sh status`. Stop the MLflow Devlab if you will use it again soon (`stop`), or delete it (`down`) when you are done with the module. Delete the JupyterLab Devlab when you no longer need it.
 
-<!-- Course-repository navigation: 02-fine-tune-style.md (4.2) exists only there. -->
 <!-- nav:start -->
 [← Previous: 4.2 Fine-Tuning for Consistent Style (Optional)](02-fine-tune-style.md) · [Next: 4.4 Production Readiness and Go/No-Go →](04-production-readiness.md)
 <!-- nav:end -->

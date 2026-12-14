@@ -35,7 +35,7 @@ your user profile instead.
 
 ```bash
 uv sync --extra notebooks --extra tracing
-uv run mlflow server --port 5000    # address: http://127.0.0.1:5000, no token
+uv run --extra tracing mlflow server --port 5000    # address: http://127.0.0.1:5000, no token
 ```
 
 ### 2. Where to run the notebooks
@@ -66,13 +66,13 @@ here uses a GPU, so a CPU Devlab is enough:
    git clone https://github.com/DataTalksClub/production-ai-agents-for-media-generation.git
    cd production-ai-agents-for-media-generation
    uv sync --extra notebooks --extra tracing
-   uv run python -m ipykernel install --user --name course-m4 --display-name "course (M4)"
+   uv run python -m ipykernel install --user --name course-m4 --display-name "course (Module 4)"
    ```
 
 3. Upload your run. The judge's `reviews/` and your Homework 3 `summary.json` exist only on your
    laptop, so zip the run folder there (bucket files copied in, see below), drag the `.zip` into
    JupyterLab's file browser, and unzip it in the terminal: `unzip -q <run_id>.zip -d ~/my-m3-run`.
-4. Choose **Kernel → Change kernel → course (M4)**, open the notebook, set `RUN` in the first cell to
+4. Choose **Kernel → Change kernel → course (Module 4)**, open the notebook, set `RUN` in the first cell to
    the unzipped folder (for example `"~/my-m3-run/<run_id>"`) and run it. The first cell asks for
    your MLflow address and token once: paste them into the prompt from `~/.config/media-course/mlflow.env` on your laptop.
 5. Download what you want to keep from `runs/04-evaluation-observability-production/`, then delete

@@ -30,7 +30,7 @@ By the end of this module, you will be able to:
 * Trace a media-generation run with MLflow and compute success rate, p95 time per asset and cost per accepted asset
 * Set a per-run SLO, check a run against it, review interruption recovery, safety, permissions, model licences and AI-content marking, and make a go/no-go call
 
-Default path for the whole module: your Homework 3 run folder as input (or the reference run), the 2.5 judge with a pinned model, the prepared golden set, and your own MLflow for traces (a CPU Devlab or your laptop). Each lesson writes its output to `runs/04-evaluation-observability-production/<run_id>/` and leaves your Homework 3 run folder unchanged: `labels.csv` and `evals.json` (4.1), `gate.json` (4.2), `trace_metrics.json` (4.3), `slo.md` and `readiness.md` (4.4). 4.4 also writes into your capstone brief.
+Default path for the whole module: your Homework 3 run folder as input (or the `data/m3-fake` fixture), the 2.5 judge with a pinned model, the prepared golden set, and your own MLflow for traces (a CPU Devlab or your laptop). Each lesson writes its output to `runs/04-evaluation-observability-production/<run_id>/` and leaves your Homework 3 run folder unchanged (only 4.3's optional live judge adds reviews for pictures that have none): `labels.csv` and `evals.json` (4.1), `gate.json` (4.2), `trace_metrics.json` (4.3), `slo.md` and `readiness.md` (4.4). 4.4 also writes into your capstone brief.
 
 ## Lessons
 
@@ -45,7 +45,8 @@ Module 4 has no homework. Apply it in your capstone: a golden set with human lab
 
 ## Module structure (proposed)
 
-One page per lesson at the module root, all code flat in `code/`, images in `images/`.
+One page per lesson at the module root, lesson code in `code/`, images in `images/`. 4.3 and 4.4 add a
+small fake run in `data/` and the reference run's filled outputs in `examples/`.
 
 ```text
 04-evaluation-observability-production/
@@ -55,7 +56,9 @@ One page per lesson at the module root, all code flat in `code/`, images in `ima
 ├── 03-tracing-mlflow.md
 ├── 04-production-readiness.md
 ├── images/
-└── code/                           # lesson code, filled in as each lesson is built
+├── data/m3-fake/                   # fixture run folder (4.3, 4.4)
+├── examples/m3-reference-run/      # filled outputs of the reference run (4.3, 4.4)
+└── code/                           # lesson code; code/devlab/ starts your MLflow (4.3)
 ```
 
 # Community Notes

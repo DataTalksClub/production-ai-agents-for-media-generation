@@ -28,7 +28,7 @@ the same verdict.
 | Safety | green | judge reviews every picture before acceptance | |
 | Permissions | green | 1-hour Job timeout; keys outside the run folder; secrets scan clean | |
 | Model licences | green | `licences.md`, research and education use | |
-| AI-content marking | **red** | pictures are not marked yet | Aleksandr, 2026-12-18 |
+| AI-content marking | **red** | pictures are not marked yet | course team, 2026-12-18 |
 
 Judge agreement with human labels (lesson 4.1): not measured.
 
