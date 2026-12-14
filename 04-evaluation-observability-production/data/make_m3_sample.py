@@ -18,6 +18,16 @@ RETRY = {
     "k03": "A signature is visible in the bottom-right corner.",
     "k06": "The gift is not shown.",
 }
+GIFTS = [
+    "a telescope",
+    "a red bicycle",
+    "a plush reindeer",
+    "a paint set",
+    "a toy train",
+    "a kite",
+    "a microscope",
+    "a sled",
+]
 IMAGE_S = {
     "k04": 6.5,
     "k05": 0.8,
@@ -60,7 +70,15 @@ def main() -> None:
         (card / "illustration.png").write_bytes(picture)
         write(
             card / "card.json",
-            {"kid": {"id": order}, "image_prompt": "fixture prompt, no signatures"},
+            {  # the Module 1 worker's card.json: the order it drew, as Module 3 reads it
+                "kid": {
+                    "id": order,
+                    "name": f"Child {order}",
+                    "age": 4 + i % 5,
+                    "wishlist": GIFTS[i],
+                    "prompt": f"Fixture scene: {GIFTS[i]} under a starry sky. No signatures.",
+                },
+            },
         )
         verdict = "RETRY" if order in RETRY else "PASS"
         write(

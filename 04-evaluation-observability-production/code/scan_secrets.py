@@ -18,7 +18,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from runfolder import MODULE, load, out_dir
+from runfolder import load, out_dir
 
 MAX_BYTES = 50 * 1024 * 1024
 RULES = [
@@ -51,7 +51,7 @@ def scan_text(text: str) -> list[tuple[int, str, str]]:
     for number, line in enumerate(text.splitlines(), 1):
         for rule, pattern in RULES:
             for match in pattern.finditer(line):
-                value = match.group(match.lastindex or 0)
+                value = match.group(match.lastindex or 0)  # the captured value, else the match
                 if rule == "assigned_secret" and ENV_NAME.match(value):
                     continue
                 hits.append((number, rule, value))
@@ -82,13 +82,12 @@ def scan(root: Path) -> tuple[int, list[dict[str, object]]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", required=True, help="run folder to scan")
-    parser.add_argument("--out", help=f"default: runs/{MODULE}/<run_id>/secrets_scan.json")
     args = parser.parse_args(argv)
 
     root = Path(args.run)
     run_id = load(root).run_id
     files, findings = scan(root)
-    out = Path(args.out) if args.out else out_dir(run_id) / "secrets_scan.json"
+    out = out_dir(run_id) / "secrets_scan.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     report = {
         "run_id": run_id,

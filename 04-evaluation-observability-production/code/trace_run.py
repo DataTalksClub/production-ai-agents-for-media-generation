@@ -24,7 +24,7 @@ import mlflow  # noqa: E402
 from mlflow.entities import AssessmentSource, SpanType  # noqa: E402
 from mlflow.tracing.attachments import Attachment  # noqa: E402
 
-from runfolder import RunFolder, load, span_window_ns  # noqa: E402
+from runfolder import FIXTURE_NOTE, RunFolder, load, span_window_ns  # noqa: E402
 
 DEFAULT_URI = "http://127.0.0.1:5000"
 OVERHEAD_ID = "_worker_overhead"
@@ -34,8 +34,7 @@ SPAN_TYPES = {"gpu_tool": SpanType.TOOL, "judge": SpanType.EVALUATOR}
 EVENT_ATTRS = (
     "kind",
     "name",
-    "workload",
-    "workload_id",
+    "group",
     "attempt",
     "status",
     "verdict",
@@ -87,9 +86,9 @@ def span_name(event: dict[str, Any]) -> str:
 
 def load_record(run: RunFolder, record_id: str, events: list[dict[str, Any]], exp_id: str) -> str:
     item = run.item(record_id)
-    windows = run.windows(events)
+    windows = [span_window_ns(e) for e in events]
     cost = round(sum(e.get("cost_usd") or 0.0 for e in events), 6)
-    status, verdict = item.get("status", "unknown"), item.get("verdict")
+    status, verdict = item["status"], item["verdict"]
     root = mlflow.start_span_no_context(
         f"record {record_id}",
         span_type=SpanType.CHAIN,
@@ -103,7 +102,7 @@ def load_record(run: RunFolder, record_id: str, events: list[dict[str, Any]], ex
             "verdict": str(verdict),
             "cost_usd": f"{cost:.6f}",
             "fixture": str(run.fake).lower(),
-            "timed": str(item.get("timed", True)).lower(),
+            "timed": str(item["timed"]).lower(),
         },
     )
     last_try = {e["name"]: e["event_id"] for e in events if e["kind"] == "gpu_tool"}
@@ -123,7 +122,7 @@ def load_record(run: RunFolder, record_id: str, events: list[dict[str, Any]], ex
         asset = run.asset(record_id, event["name"])
         if asset and last_try.get(event["name"]) == event["event_id"]:
             outputs = {event["name"]: Attachment.from_file(asset)}
-        failed = event.get("status") in {"failed", "refused"}
+        failed = event.get("status") == "failed"
         span.end(outputs=outputs, end_time_ns=end, status="ERROR" if failed else "OK")
         if event["kind"] == "judge" and event.get("verdict"):
             judged.append((span.span_id, event))
@@ -147,59 +146,45 @@ def load_record(run: RunFolder, record_id: str, events: list[dict[str, Any]], ex
 
 
 def load_overhead(run: RunFolder, exp_id: str, start_ns: int) -> str:
-    """Fixed cost: start-up, model load, waiting and the interrupted Job. Its span starts at the
-    run's first step and lasts as long as the model loads it records."""
-    workers = run.workers
-    fixed = round(sum(w.get("fixed_overhead_usd") or 0.0 for w in workers), 6)
-    root = mlflow.start_span_no_context(
-        "worker overhead",
+    """Fixed cost: start-up, model load, waiting and the interrupted Job, paid once per run. The
+    run folder has no start time for it, so its span starts at the first picture and lasts as long
+    as the model loads; only its cost and duration matter."""
+    overhead = run.overhead
+    span = mlflow.start_span_no_context(
+        "fixed cost",
         span_type=SpanType.WORKFLOW,
         start_time_ns=start_ns,
         experiment_id=exp_id,
+        attributes={"jobs": ", ".join(overhead["jobs"]), "load_s": overhead["load_s"]},
         tags={
             RUN_TAG: run.run_id,
             "record_id": OVERHEAD_ID,
             "kind": "overhead",
-            "cost_usd": f"{fixed:.6f}",
+            "cost_usd": f"{overhead['fixed_usd']:.6f}",
             "fixture": str(run.fake).lower(),
         },
     )
-    end_ns = start_ns
-    for worker in workers:
-        seconds = worker.get("load_s") or 0.0
-        attrs = {
-            k: worker[k]
-            for k in ("worker_run_id", "jobs", "load_s", "fixed_overhead_usd")
-            if worker.get(k) is not None
-        }
-        span = mlflow.start_span_no_context(
-            str(worker.get("worker_run_id") or "all workers"),
-            span_type=SpanType.TASK,
-            parent_span=root,
-            start_time_ns=start_ns,
-            attributes=attrs,
-        )
-        span.end(end_time_ns=start_ns + round(seconds * 1e9))
-        end_ns = max(end_ns, start_ns + round(seconds * 1e9))
-    root.end(outputs={"fixed_overhead_usd": fixed, "workers": len(workers)}, end_time_ns=end_ns)
-    return root.trace_id
+    span.end(
+        outputs={"fixed_cost_usd": overhead["fixed_usd"]},
+        end_time_ns=start_ns + round(overhead["load_s"] * 1e9),
+    )
+    return span.trace_id
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", required=True, help="Module 3 run folder")
-    parser.add_argument("--experiment", help="MLflow experiment name (default: the run_id)")
     parser.add_argument("--replace", action="store_true", help="delete this run's traces first")
     args = parser.parse_args(argv)
 
     run = load(args.run)
     uri = tracking_uri()
-    experiment = mlflow.set_experiment(args.experiment or run.run_id)
+    experiment = mlflow.set_experiment(run.run_id)
     exp_id = experiment.experiment_id
     existing = loaded(exp_id, run.run_id)
     if args.replace and existing:
         ids = [tid for tids in existing.values() for tid in tids]
-        for i in range(0, len(ids), 100):
+        for i in range(0, len(ids), 100):  # MLflow deletes at most 100 traces per call
             mlflow.MlflowClient().delete_traces(exp_id, trace_ids=ids[i : i + 100])
         existing = {}
 
@@ -217,9 +202,10 @@ def main(argv: list[str] | None = None) -> int:
         load_overhead(run, exp_id, min(span_window_ns(e)[0] for e in run.events))
         created += 1
 
-    label = " (fixture: fake run, numbers are not measurements)" if run.fake else ""
+    if run.fake:
+        print(FIXTURE_NOTE)
     price = run.summary["prices"]
-    print(f"Run {run.run_id}{label}: {len(records)} pictures")
+    print(f"Run {run.run_id}: {len(records)} pictures")
     print(
         f"Prices from {price['from']}: ${price['spot_usd_per_hour']} per Spot GPU-hour, judge "
         f"${price['judge_usd_per_million']['input_per_m']}/${price['judge_usd_per_million']['output_per_m']}"

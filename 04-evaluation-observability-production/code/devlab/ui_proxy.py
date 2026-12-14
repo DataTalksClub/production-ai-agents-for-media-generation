@@ -18,10 +18,15 @@ UP = urllib.parse.urlsplit(sys.argv[1])
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 5056
 ENV = Path(os.environ.get("MLFLOW_ENV_FILE", Path.home() / ".config/media-course/mlflow.env"))
 TOKEN = next(
-    line.split("=", 1)[1].strip()
-    for line in ENV.read_text().splitlines()
-    if line.startswith("MLFLOW_TRACKING_TOKEN=")
+    (
+        line.split("=", 1)[1].strip()
+        for line in (ENV.read_text().splitlines() if ENV.exists() else [])
+        if line.startswith("MLFLOW_TRACKING_TOKEN=")
+    ),
+    None,
 )
+if not TOKEN:
+    sys.exit(f"No MLFLOW_TRACKING_TOKEN in {ENV}: run `mlflow_devlab.sh secret` first.")
 SKIP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "host"}
 SKIP_IN = SKIP | {"authorization", "origin", "referer"}
 

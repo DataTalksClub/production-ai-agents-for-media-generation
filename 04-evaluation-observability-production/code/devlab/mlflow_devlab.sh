@@ -21,6 +21,8 @@
 #   MLFLOW_DEVLAB_PLATFORM, MLFLOW_DEVLAB_PRESET, MLFLOW_DEVLAB_DISK
 #                         default: cpu-e2, 2vcpu-8gb, 20Gi (must be a CPU platform)
 #   MLFLOW_UI_PORT        default: 5056
+#   MLFLOW_ENV_DIR        default: ~/.config/media-course (where your env file goes)
+#   MLFLOW_DEVLAB_WAIT_S, MLFLOW_DEVLAB_POLL_S   how long `up` waits (1200 s), how often it checks (10 s)
 #
 # Your copy of the token and the MLflow address go to ~/.config/media-course/mlflow.env (mode 600).
 # Use them with:  set -a; . ~/.config/media-course/mlflow.env; set +a
@@ -241,6 +243,7 @@ cmd_check() {
   for t in nebius jq openssl curl; do command -v "$t" >/dev/null || die "$t is not installed"; done
   command -v python3 >/dev/null || say "note: python3 not found; the 'ui' command needs it"
   v="$(nebius version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  [ -n "$v" ] || die "could not read the nebius CLI version: is it installed? https://docs.nebius.com/cli/install"
   version_ge "$v" "$MIN_CLI" || die "nebius CLI $v is older than $MIN_CLI; run: nebius update"
   nebius profile list 2>/dev/null | grep -Eq "^$PROFILE( |\$)" || die "profile $PROFILE not found"
   kind="$(nb iam whoami --format json 2>/dev/null | jq -r 'keys[0] // empty')" ||
@@ -441,7 +444,7 @@ main() {
     stop) cmd_stop ;;
     restart) cmd_restart ;;
     down) cmd_down ;;
-    *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2 ;;
+    *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2 ;;
   esac
 }
 

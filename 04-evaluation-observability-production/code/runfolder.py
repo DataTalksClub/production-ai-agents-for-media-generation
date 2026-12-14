@@ -1,5 +1,6 @@
-"""A finished Module 3 run as one list of steps (lessons 4.3 and 4.4). Read-only: the run folder
-is never written to. module3.py reads the folder; this file holds what the lessons share.
+"""A finished Module 3 run as one list of steps (lessons 4.3 and 4.4). module3.py reads the run
+folder; this file holds what the lessons share. Only judge_live.py writes to a run folder: it adds
+reviews for pictures that have none.
 """
 
 from __future__ import annotations
@@ -19,15 +20,16 @@ FIXTURE_NOTE = "FIXTURE: fake run; these numbers illustrate the method, they are
 @dataclass
 class RunFolder:
     path: Path
-    summary: dict[str, Any]
+    summary: dict[str, Any]  # numbers module3.py works out from the run's files
+    summary_json: dict[str, Any]  # your summary.json as you wrote it
     events: list[dict[str, Any]]  # one per step: text, image, judge
-    workers: list[dict[str, Any]] = field(default_factory=list)
+    overhead: dict[str, Any] = field(default_factory=dict)  # Jobs, model load, fixed cost
     items: dict[str, dict[str, Any]] = field(default_factory=dict)  # record -> final state
     assets: dict[tuple[str, str], Path] = field(default_factory=dict)  # (record, step) -> file
 
     @property
     def run_id(self) -> str:
-        return str(self.summary.get("run_id") or self.path.name)
+        return str(self.summary["run_id"])
 
     @property
     def fake(self) -> bool:
@@ -42,12 +44,9 @@ class RunFolder:
             events.sort(key=lambda e: span_window_ns(e)[1])  # stable: ties keep logged order
         return dict(sorted(grouped.items()))
 
-    def windows(self, events: list[dict[str, Any]]) -> list[tuple[int, int]]:
-        """(start, end) in epoch nanoseconds for each of a record's steps."""
-        return [span_window_ns(e) for e in events]
-
     def item(self, record_id: str) -> dict[str, Any]:
-        """The record's final state: `status`, `verdict`, `timed`, `fix`."""
+        """The record's final state: `status` (accepted, rejected, unreviewed), `verdict`, `timed`,
+        `fix`."""
         return self.items.get(record_id, {})
 
     def asset(self, record_id: str, step: str) -> Path | None:

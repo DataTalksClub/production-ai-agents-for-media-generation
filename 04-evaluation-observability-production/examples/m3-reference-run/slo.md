@@ -14,7 +14,8 @@ Source: `trace_metrics.json (MLflow traces)`
 
 Evidence for `readiness.md`:
 
-- Recovery: green: resumed after 5 items; items_regenerated_after_resume = 0
+- Judge coverage: 25 of 25 pictures reviewed
+- Recovery: green: resumed after 5 pictures; regenerated_count = 0
 - Permissions (secrets part only; budgets and key scopes are yours to state): green: secrets scan clean (58 files)
 
 <!-- slo-check:end -->

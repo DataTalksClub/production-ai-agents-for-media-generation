@@ -40,7 +40,7 @@ cost_per_accepted_asset_usd:  { max: 0.012, why: "the budget allows $12 per 1,00
 uv run python 04-evaluation-observability-production/code/slo.py --check --run <your Module 3 run folder>
 ```
 
-It reads `trace_metrics.json` from lesson 4.3 when it exists, and the run's `summary.json` otherwise. It prints a three-row table, writes it into `runs/04-evaluation-observability-production/<run_id>/slo.md`, and exits with 1 when a target is missed, so a script can stop on it. A missing number counts as a fail.
+It reads `trace_metrics.json` from lesson 4.3 when it exists, and works the numbers out from the run's files otherwise. It prints a three-row table, writes it into `runs/04-evaluation-observability-production/<run_id>/slo.md`, and exits with 1 when a target is missed, so a script can stop on it. A missing number counts as a fail.
 
 | Target | Threshold | Reference run `[measured 2026-12-07, eu-north1, gpu-h100-sxm Spot]` | Result |
 |---|---|---|---|
@@ -88,7 +88,7 @@ In the EU, generated images, audio and video must be marked or disclosed as AI-g
 | 4 | Model licences | one line per model in `licences.md` | green (course use) |
 | 5 | AI-content marking | how outputs are marked or disclosed | **red** |
 
-How far do you trust the judge? Add its agreement rate with human labels from lesson 4.1 under the table.
+How far do you trust the judge? If you did lesson 4.1, add the judge's agreement rate with your human labels under the table.
 
 ## Go/no-go decision
 

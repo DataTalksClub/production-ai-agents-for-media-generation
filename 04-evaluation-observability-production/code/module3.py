@@ -29,6 +29,7 @@ from runfolder import REJECTED, RunFolder, percentile
 PRICES = Path(__file__).with_name("prices.yaml")
 JUDGE_MODEL = "google/gemma-3-27b-it"  # Module 3's VISION_MODEL
 NOT_DRAWN = {"MISSING", "INVALID"}
+STATUS = {"PASS": "accepted", None: "unreviewed"}  # any other verdict: rejected
 
 
 def _json(path: Path) -> Any:
@@ -68,7 +69,7 @@ def load_module3(root: Path) -> RunFolder:
     rate, judge_price = price["spot_usd_per_hour"], price["judge_usd_per_million"]
     before = _json(root / "before-resume.json") or {}
     jobs = summary.get("jobs") or {}  # lesson 3.2: group -> Job ID
-    job_ids = list(jobs.values()) if isinstance(jobs, dict) else summary.get("job_ids") or []
+    job_ids = list(jobs.values()) or summary.get("job_ids") or []  # Homework 3: a list
     groups = sorted(
         (p.parent.name for p in root.glob("*/cards")),
         key=lambda g: (list(jobs).index(g) if g in jobs else len(jobs), g),
@@ -106,7 +107,7 @@ def load_module3(root: Path) -> RunFolder:
                 saved = (before.get(rid) or {}).get("last_modified")
                 image_end = text_end = datetime.fromisoformat(saved) if saved else None
                 t_text = t_image = None
-            base = {"record_id": rid, "attempt": attempt, "workload_id": group}
+            base = {"record_id": rid, "attempt": attempt, "group": group}
             for name, end, secs in (("text", text_end, t_text), ("image", image_end, t_image)):
                 events.append(
                     {
@@ -114,11 +115,10 @@ def load_module3(root: Path) -> RunFolder:
                         "event_id": f"{group}-{rid}-{name}",
                         "kind": "gpu_tool",
                         "name": name,
-                        "workload": "spot job",
                         "status": "failed" if name == "image" and verdict in NOT_DRAWN else "ok",
                         "t_gen_s": secs,
                         "cost_usd": round(secs * rate / 3600, 6) if secs is not None else 0.0,
-                        "timestamp": end and _iso(end),
+                        "timestamp": _iso(end) if end else None,
                     }
                 )
             if review:
@@ -138,12 +138,12 @@ def load_module3(root: Path) -> RunFolder:
                         "judge_model": summary.get("judge_model") or JUDGE_MODEL,
                         "t_gen_s": 0.0,  # Module 3 does not record how long a review took
                         "cost_usd": round(judge_cost, 6),
-                        "timestamp": image_end and _iso(image_end),
+                        "timestamp": _iso(image_end) if image_end else None,
                     }
                 )
             assets[(rid, "image")] = root / group / "cards" / rid / "illustration.png"
             items[rid] = {
-                "status": "completed" if verdict == "PASS" else "not_accepted",
+                "status": STATUS.get(verdict, "rejected"),
                 "verdict": verdict,
                 "timed": timed,
                 "fix": review.get("fix"),
@@ -163,50 +163,35 @@ def load_module3(root: Path) -> RunFolder:
     record_cost = sum(e["cost_usd"] for e in events)
     judge_cost = sum(e["cost_usd"] for e in events if e["kind"] == "judge")
     gpu_estimate = (summary.get("cost") or {}).get("spot_usd_estimate")  # lesson 3.2's summary
-    total = summary.get("total_cost_usd")  # Homework 3's summary
-    if total is None and gpu_estimate is not None:
-        total = gpu_estimate + judge_cost
-    if total is None:  # no billed total in summary.json: count at least the model load
-        print("summary.json has no total_cost_usd: the fixed cost counts only the model load.")
-        total = record_cost + load_s * rate / 3600
+    if summary.get("total_cost_usd") is not None:  # Homework 3's summary
+        total, basis = summary["total_cost_usd"], "total_cost_usd in summary.json"
+    elif gpu_estimate is not None:
+        total, basis = gpu_estimate + judge_cost, "lesson 3.2's Spot estimate + judge tokens"
+    else:  # no total at all: count at least the model load
+        total, basis = record_cost + load_s * rate / 3600, "step costs + model load only"
     total = round(total, 6)
     fixed = max(total - record_cost, 0.0)
-    accepted = sum(i["status"] == "completed" for i in items.values())
-    resumed = summary.get("generated_on_resume") or summary.get("drawn_on_resume") or []
-    run_id = summary.get("run_id") or root.name
+    accepted = sum(i["status"] == "accepted" for i in items.values())
+    reviewed = sum(i["status"] != "unreviewed" for i in items.values())
     return RunFolder(
         path=root,
         summary={
-            "run_id": run_id,
-            "source": "module3",
+            "run_id": summary.get("run_id") or root.name,
             "fake": bool(summary.get("fake")),
-            "records": {"valid": len(items), "completed_accepted": accepted},
+            "records": {"valid": len(items), "reviewed": reviewed, "accepted": accepted},
             "latency_s": {k: {"p95": _p95(v)} for k, v in latencies.items()},
             "cost": {
                 "total_run_usd": total,
+                "basis": basis,
                 "fixed_gpu_overhead_usd": round(fixed, 6),
                 "cost_per_accepted_asset_usd": round(total / accepted, 6) if accepted else None,
                 "rejected_gpu_share": round(rejected_s / gpu_s, 4) if gpu_s else None,
             },
-            "resume_proof": {
-                "items_completed_before_resume": len(
-                    summary.get("completed_before_interruption") or []
-                ),
-                "items_generated_on_resume": len(resumed),
-                "items_regenerated_after_resume": summary.get("regenerated_count"),
-            },
             "prices": price,
-            "module3_summary": summary,
         },
+        summary_json=summary,
         events=events,
-        workers=[
-            {
-                "worker_run_id": "all Jobs",
-                "jobs": ", ".join(job_ids),
-                "load_s": round(load_s, 3),
-                "fixed_overhead_usd": round(fixed, 6),
-            }
-        ],
+        overhead={"jobs": job_ids, "load_s": round(load_s, 3), "fixed_usd": round(fixed, 6)},
         items=items,
         assets=assets,
     )

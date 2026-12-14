@@ -1,6 +1,9 @@
 {
   "kid": {
-    "id": "k06"
-  },
-  "image_prompt": "fixture prompt, no signatures"
+    "id": "k06",
+    "name": "Child k06",
+    "age": 4,
+    "wishlist": "a kite",
+    "prompt": "Fixture scene: a kite under a starry sky. No signatures."
+  }
 }

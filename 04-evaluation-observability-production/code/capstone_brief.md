@@ -29,7 +29,7 @@ Run: `<run_id>`, `<N>` records, `<date>`, `<hardware>`. Source: `trace_metrics.j
 | Model licences | | | |
 | AI-content marking | | | |
 
-Judge agreement with human labels (lesson 4.1): ____ %.
+Judge agreement with human labels (lesson 4.1, if you did it): ____ %.
 
 ## Decision
 

@@ -12,7 +12,6 @@ import argparse
 import json
 import os
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")  # MLflow's tips for coding agents
@@ -29,9 +28,7 @@ def attr(span: Any, key: str, default: Any = None) -> Any:
 
 
 def record_stats(trace: Any) -> dict[str, Any]:
-    spans = trace.data.spans
-    root = next(s for s in spans if s.parent_id is None)
-    steps = [s for s in spans if s.parent_id is not None]
+    steps = [s for s in trace.data.spans if s.parent_id is not None]
     rejected = {
         attr(s, "attempt")
         for s in steps
@@ -44,9 +41,10 @@ def record_stats(trace: Any) -> dict[str, Any]:
         by_step[name] = by_step.get(name, 0.0) + attr(s, "cost_usd", 0.0)
     return {
         "record_id": trace.info.tags["record_id"],
-        "accepted": trace.info.tags.get("status") == "completed",
-        "timed": trace.info.tags.get("timed") != "false",
-        "seconds": (root.end_time_ns - root.start_time_ns) / 1e9,
+        "accepted": trace.info.tags["status"] == "accepted",
+        "reviewed": trace.info.tags["status"] != "unreviewed",
+        "timed": trace.info.tags["timed"] == "true",
+        "seconds": sum(attr(s, "t_gen_s", 0.0) for s in gpu),  # time on the worker: text + image
         "cost_usd": sum(by_step.values()),
         "cost_by_step": {k: round(v, 6) for k, v in sorted(by_step.items(), key=lambda kv: -kv[1])},
         "gpu_s": sum(attr(s, "t_gen_s", 0.0) for s in gpu),
@@ -61,10 +59,9 @@ def record_stats(trace: Any) -> dict[str, Any]:
 def compute(traces: list[Any], run_id: str, fixture: bool) -> dict[str, Any]:
     records = [record_stats(t) for t in traces if t.info.tags.get("record_id") != OVERHEAD_ID]
     overhead = [t for t in traces if t.info.tags.get("record_id") == OVERHEAD_ID]
-    fixed = sum(
-        attr(s, "fixed_overhead_usd", 0.0) for t in overhead for s in t.data.spans if s.parent_id
-    )
+    fixed = sum(float(t.info.tags["cost_usd"]) for t in overhead)
     accepted = sum(r["accepted"] for r in records)
+    reviewed = sum(r["reviewed"] for r in records)
     step_cost = sum(r["cost_usd"] for r in records)
     total = step_cost + fixed
     gpu_s = sum(r["gpu_s"] for r in records)
@@ -77,6 +74,7 @@ def compute(traces: list[Any], run_id: str, fixture: bool) -> dict[str, Any]:
         "computed_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "records": {
             "valid": len(records),
+            "reviewed": reviewed,
             "accepted": accepted,
             "untimed": sum(not r["timed"] for r in records),
         },
@@ -93,18 +91,22 @@ def compute(traces: list[Any], run_id: str, fixture: bool) -> dict[str, Any]:
             "total_cost_usd": round(total, 6),
             "gpu_s": round(gpu_s, 3),
         },
-        "most_expensive_record": top
-        and {k: top[k] for k in ("record_id", "cost_usd", "cost_by_step")},
+        "most_expensive_record": {k: top[k] for k in ("record_id", "cost_usd", "cost_by_step")}
+        if top
+        else None,
     }
 
 
-def fetch(experiment: str, run_id: str) -> list[Any]:
-    exp = mlflow.get_experiment_by_name(experiment)
-    if exp is None:
+def fetch(run_folder: str, run_id: str) -> list[Any]:
+    """The run's traces, from the experiment named after the run."""
+    exp = mlflow.get_experiment_by_name(run_id)
+    traces = search(exp.experiment_id, run_id) if exp else []
+    if not traces:
         raise SystemExit(
-            f"No MLflow experiment '{experiment}'. Load the run first with trace_run.py."
+            f"No traces of {run_id} in your MLflow. Load them first:\n"
+            f"  uv run --extra tracing python {MODULE}/code/trace_run.py --run {run_folder}"
         )
-    return search(exp.experiment_id, run_id)
+    return traces
 
 
 def compare(metrics: dict[str, Any], summary: dict[str, Any]) -> list[tuple[str, Any, Any]]:
@@ -135,22 +137,29 @@ def compare(metrics: dict[str, Any], summary: dict[str, Any]) -> list[tuple[str,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", required=True, help="run folder the traces were loaded from")
-    parser.add_argument("--experiment", help="MLflow experiment name (default: the run_id)")
-    parser.add_argument(
-        "--out", help=f"output file (default: runs/{MODULE}/<run_id>/trace_metrics.json)"
-    )
     args = parser.parse_args(argv)
 
     run = load(args.run)
     tracking_uri()
-    metrics = compute(fetch(args.experiment or run.run_id, run.run_id), run.run_id, run.fake)
-    out = Path(args.out) if args.out else out_dir(run.run_id) / "trace_metrics.json"
+    metrics = compute(fetch(args.run, run.run_id), run.run_id, run.fake)
+    out = out_dir(run.run_id) / "trace_metrics.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(metrics, indent=2) + "\n")
 
     if run.fake:
         print(FIXTURE_NOTE)
-    print(f"{'number':<30}{'from traces':>14}   summary.json")
+    recs = metrics["records"]
+    if recs["reviewed"] < recs["valid"]:
+        print(
+            f"The judge reviewed {recs['reviewed']} of {recs['valid']} pictures; an unreviewed "
+            "picture does not count as accepted. Review the rest: judge_live.py --all"
+        )
+    if run.summary["cost"]["basis"] == "step costs + model load only":
+        print(
+            "summary.json has no total_cost_usd, so start-up and waiting are not counted. "
+            "Add your billed total there."
+        )
+    print(f"{'number':<30}{'from traces':>14}   from the run's files")
     for name, ours, theirs in compare(metrics, run.summary):
         print(f"{name:<30}{str(ours):>14}   {theirs}")
     top = metrics["most_expensive_record"]
