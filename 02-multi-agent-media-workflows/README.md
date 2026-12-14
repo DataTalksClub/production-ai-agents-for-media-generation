@@ -42,11 +42,11 @@ Default path for the whole module:
 
 ## Homework 2: Media Agent
 
-Turn your Homework 1 generator into an agent with a judge.
+Give an agent a GPU (first an Endpoint, then a Job), then test a judge and put it in the review-and-retry loop using the 2.3 and 2.4 notebooks.
 
-* Run your model as a GPU tool on a Serverless Endpoint or Job, as in 2.3, and report the tool calls and the time for one asset
-* Test the judge on at least 4 assets you labelled yourself, as in 2.4, and report how many it got right
-* Generate 5 assets with at most 2 retries each, and report the generations, the pass rate and the cost per accepted asset
+* Run the 2.3 Endpoint and Job agents on Leo's birthday card idea and report the tool calls, generated image count and cost per image (Q1–Q3)
+* Test the 2.4 judge on the 3 reference images in `CASES` (shorter brief and 5× consistency) and run the review-and-retry loop with `Card(max_batches=1)` (Q4–Q6)
+* **Learning in Public:** adapt the agent and judge to your own Homework 1 idea and share what the judge caught or missed
 
 Questions and submission: [homework.md](../cohorts/2026/homework/02-multi-agent-media-workflows/homework.md).
 

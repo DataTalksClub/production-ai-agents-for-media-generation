@@ -117,7 +117,7 @@ Mon 7 - Sun 13 Dec 2026
 * Starting and stopping GPUs from the agent
 * Long-running Jobs as tools
 * Reviewing images before the video
-* **Homework 2: Media Agent** (a 10-second ad plus an execution trace), due Mon 14 Dec
+* **Homework 2: Media Agent** (Endpoint and Job GPU tools, judge consistency and review-and-retry loop), due Mon 14 Dec
 
 ### [Module 3: Batch Media Generation at Scale](/03-batch-media-generation-at-scale)
 
