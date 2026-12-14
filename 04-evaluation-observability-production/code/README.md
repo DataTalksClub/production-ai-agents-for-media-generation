@@ -47,16 +47,36 @@ uv sync --extra notebooks --extra tracing
 uv run jupyter lab
 ```
 
-Open `04-evaluation-observability-production/code/nb-tracing-mlflow.ipynb` and run it. The first cell reads your
-MLflow address and token from `~/.config/media-course/mlflow.env` (written by `up`), or asks for
-them once. Never paste the token into a cell or a chat.
+Open `04-evaluation-observability-production/code/nb-tracing-mlflow.ipynb`, set `RUN` in the first cell to your run
+folder (see **Your own run** below; without one it uses the fixture) and run it. The first cell
+reads your MLflow address and token from `~/.config/media-course/mlflow.env` (written by `up`), or
+asks for them once in a prompt. Never paste the token into a cell or a chat.
 
-**A JupyterLab Devlab works too** (tested 2026-11-19 on cpu-e2 2vcpu-8gb with the
-`quay.io/jupyter/minimal-notebook:lab-4.6.6` image; the template's default GPU image may not
-finish pulling on a small CPU preset). Clone the repository there, run the same `uv sync`, then
-`uv run python -m ipykernel install --user --name course-m4` and pick that kernel. Upload your run
-folder: the judge's `reviews/` and your Homework 3 `summary.json` exist only on your laptop, so a
-bucket sync alone is not enough. Delete that Devlab when you are done; its disk bills while it exists.
+**A JupyterLab Devlab works too**, if you'd rather not install anything on your laptop. Nothing
+here uses a GPU, so a CPU Devlab is enough:
+
+1. Create a Devlab from the **JupyterLab** template in the web console, as in lesson 1.2, but pick
+   a **CPU** platform (cpu-e2, 2 vCPU / 8 GB) and a 100 GiB disk. The template's image is large: the
+   first start took about 13 minutes `[measured 2026-12-14, cpu-e2 2vcpu-8gb]`. Copy the **Jupyter token**.
+2. Open the Devlab's HTTPS address, sign in with the Jupyter token, open a **Terminal** and run once:
+
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   source "$HOME/.local/bin/env"
+   git clone https://github.com/DataTalksClub/production-ai-agents-for-media-generation.git
+   cd production-ai-agents-for-media-generation
+   uv sync --extra notebooks --extra tracing
+   uv run python -m ipykernel install --user --name course-m4 --display-name "course (M4)"
+   ```
+
+3. Upload your run. The judge's `reviews/` and your Homework 3 `summary.json` exist only on your
+   laptop, so zip the run folder there (bucket files copied in, see below), drag the `.zip` into
+   JupyterLab's file browser, and unzip it in the terminal: `unzip -q <run_id>.zip -d ~/my-m3-run`.
+4. Choose **Kernel → Change kernel → course (M4)**, open the notebook, set `RUN` in the first cell to
+   the unzipped folder (for example `"~/my-m3-run/<run_id>"`) and run it. The first cell asks for
+   your MLflow address and token once: paste them into the prompt from `~/.config/media-course/mlflow.env` on your laptop.
+5. Download what you want to keep from `runs/04-evaluation-observability-production/`, then delete
+   the Devlab: its disk bills while it exists.
 
 ## Files
 

@@ -416,7 +416,7 @@ cmd_down() {
   printf 'Type the Devlab name (%s) to delete it: ' "$NAME"
   if has_tty; then read -r typed </dev/tty; else read -r typed; fi
   [ "$typed" = "$NAME" ] || die "name did not match; nothing deleted"
-  nb ai devlab delete --id "$id"
+  nb ai devlab delete --id "$id" >/dev/null
   rm -f "$STATE_FILE"
   say "Deleted $NAME."
   secret_id="$(nb mysterybox secret get-by-name --parent-id "$PROJECT" --name "$SECRET" --format json 2>/dev/null | jq -r '.metadata.id // empty')" || true

@@ -50,7 +50,7 @@ Everyone gets their own MLflow. It stores traces in a SQLite file and the images
 | Cost | About $0.06 per hour running, about $0.05 per day stopped `[calculator list price, 2026-11-19, eu-north1, cpu-e2 2vcpu-8gb + 20 GiB]` | None |
 | First start | About 8 minutes `[measured 2026-11-19, eu-north1]` | Seconds |
 
-The MLflow Devlab is used for nothing else. You run the lesson notebook on your laptop, as in Module 3, and it reaches MLflow over HTTPS. Setup, step by step: [code/README.md](code/README.md#setup).
+The MLflow Devlab is used for nothing else. You run the lesson notebook on your laptop, as in Module 3 (or in a CPU JupyterLab Devlab), and it reaches MLflow over HTTPS. Setup, step by step: [code/README.md](code/README.md#setup).
 
 ```bash
 export NEBIUS_PROFILE=<your profile> NEBIUS_PROJECT_ID=<your project-id>
