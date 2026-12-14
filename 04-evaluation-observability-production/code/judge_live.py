@@ -33,7 +33,7 @@ from mlflow.entities import SpanType  # noqa: E402
 from pydantic_ai import Agent, BinaryContent, NativeOutput, UnexpectedModelBehavior  # noqa: E402
 
 from runfolder import MODULE, REPO, RunFolder, load  # noqa: E402
-from trace_run import safe_uri, tracking_uri  # noqa: E402
+from trace_run import traces_link, tracking_uri  # noqa: E402
 
 sys.path.insert(0, str(REPO / "03-batch-media-generation-at-scale" / "code"))
 from batch_costs import picture_brief  # noqa: E402
@@ -141,8 +141,7 @@ def main(argv: list[str] | None = None) -> int:
             f"  uv run --extra tracing python {MODULE}/code/trace_run.py --run {args.run} --replace"
         )
     if uri.startswith("http"):
-        url = f"{safe_uri(uri).rstrip('/')}/#/experiments/{experiment.experiment_id}/traces"
-        print(f"Open the live traces: {url}")
+        print(f"Open the live traces: {traces_link(uri, experiment.experiment_id)}")
     return 0
 
 

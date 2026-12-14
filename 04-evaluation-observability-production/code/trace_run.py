@@ -60,6 +60,18 @@ def safe_uri(uri: str) -> str:
     return urlunsplit(parts._replace(netloc=netloc))
 
 
+def traces_link(uri: str, experiment_id: str) -> str:
+    """Where to see an experiment's traces in a browser, over all time (a Module 3 run is
+    often older than the UI's default 'Last 7 days'). A browser cannot send the Devlab's
+    token, so a remote MLflow is opened through `mlflow_devlab.sh ui` on this laptop."""
+    host = urlsplit(uri).hostname or ""
+    if host in ("127.0.0.1", "localhost"):
+        base = safe_uri(uri).rstrip("/")
+    else:
+        base = f"http://127.0.0.1:{os.environ.get('MLFLOW_UI_PORT', '5056')}"
+    return f"{base}/#/experiments/{experiment_id}/traces?startTimeLabel=ALL"
+
+
 def search(experiment_id: str, run_id: str, **kwargs: Any) -> list[Any]:
     """All traces of one run in an experiment."""
     return mlflow.search_traces(
@@ -213,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"Traces: {created} loaded, {skipped} already there")
     if uri.startswith("http"):
-        print(f"Open: {safe_uri(uri).rstrip('/')}/#/experiments/{exp_id}/traces")
+        print(f"Open: {traces_link(uri, exp_id)}")
     return 0
 
 
