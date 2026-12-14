@@ -105,7 +105,7 @@ flowchart TD
   D -- no --> N
 ```
 
-Ours is **no-go**. The judge accepted 0 of 25 pictures: every one has a painted signature, although the prompt already says "no signatures", so rewording the prompt will not fix it: the image step needs to change. Cost needs work too: 97% of the $0.244 went on start-up and model load, so more pictures per Job would make each one cheaper. And outputs are not marked as AI-generated yet. That is a good result: the check did its job before anything shipped. Write your decision and its reason under "Go / no-go decision" in `slo.md`.
+Ours is **no-go**. The judge accepted 0 of 25 pictures: every one has a painted signature, although the prompt already says "no signatures", so rewording the prompt will not fix it: the image step needs to change. Cost needs work too: 97% of the $0.244 went on start-up and model load, so more pictures per Job would make each one cheaper. And outputs are not marked as AI-generated yet. That is a good result: the check did its job before anything shipped. Write your decision and its reason under "Go / no-go decision" in `slo.md`, and the same decision on the last line of `readiness.md`.
 
 ## Practice: readiness checklist and capstone brief
 
