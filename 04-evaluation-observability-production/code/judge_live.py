@@ -129,7 +129,9 @@ def main(argv: list[str] | None = None) -> int:
     todo = todo if args.all else todo[: args.limit]
     uri = tracking_uri()
     experiment = mlflow.set_experiment(f"{run.run_id}-live-judge")
-    mlflow.pydantic_ai.autolog()  # every model call becomes a span, with its messages and tokens
+    # Every model call becomes a span, with its messages and tokens. silent=True hides the
+    # PydanticAI deprecation warnings MLflow 3.18's integration prints on each call.
+    mlflow.pydantic_ai.autolog(silent=True)
     print(f"Judging {len(todo)} pictures of {run.run_id} with {VISION_MODEL}, traced live.")
     for r in asyncio.run(judge_all(run, todo, save)):
         print(f"  {r['id']}: {r['verdict']}  {'; '.join(r.get('reasons') or [])[:100]}")
