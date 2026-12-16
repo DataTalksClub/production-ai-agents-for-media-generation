@@ -47,7 +47,7 @@ How many tool calls did the agent make?
 
 The Job tool takes at most `MAX_OPTIONS = 4` prompts. Let's see what happens when we ask the agent for more.
 
-In section 2 of the 2.3 notebook, change the first line of `job_instructions`:
+In Section 2 of the 2.3 notebook in `job_instructions`, we ask the agent to write 4 prompts. Change this to 6 prompts:
 
 ```python
 Write 6 different prompts for the idea and generate them with one call to
