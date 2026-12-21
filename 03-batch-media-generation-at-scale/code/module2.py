@@ -8,7 +8,7 @@ from typing import Literal
 
 from dotenv import dotenv_values
 from pydantic import BaseModel, model_validator
-from pydantic_ai import Agent, BinaryContent, PromptedOutput, RunUsage, UnexpectedModelBehavior
+from pydantic_ai import Agent, BinaryContent, NativeOutput, RunUsage, UnexpectedModelBehavior
 
 MODULE2_CODE = Path(__file__).resolve().parents[2] / "02-multi-agent-media-workflows" / "code"
 sys.path.insert(0, str(MODULE2_CODE))
@@ -67,16 +67,13 @@ async def check_judge_account() -> None:
 
 
 def live_judge() -> Agent:
-    # Gemma takes a JSON schema through response_format rather than a tool call.
-    response_format = {
-        "type": "json_schema",
-        "json_schema": {"name": "review", "schema": Review.model_json_schema()},
-    }
+    # Gemma takes a JSON schema natively; PromptedOutput sends two system messages,
+    # which Token Factory rejects with HTTP 400.
     return Agent(
         judge_model(),
-        output_type=PromptedOutput(Review),
+        output_type=NativeOutput(Review),
         instructions=INSTRUCTIONS,
-        model_settings={"temperature": 0, "extra_body": {"response_format": response_format}},
+        model_settings={"temperature": 0},
     )
 
 
