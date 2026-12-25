@@ -15,7 +15,7 @@ uv run --extra notebooks jupyter lab 04-evaluation-observability-production/code
 
 ## Set the rule before looking at the pictures
 
-Open the cream, navy, rust and ochre teapot illustration. It defines what “course cut-paper style” looks like. The training images show other objects. Keep the four test briefs, seeds and the style reference out of training. For each test brief, the base and tuned models get exactly the same prompt and seed. [Training illustrations and held-out briefs](data/style/)
+Open the [cream, navy, rust and ochre teapot illustration](data/style/reference.png). It defines what “course cut-paper style” looks like. The training images show other objects. Keep the four test briefs, seeds and the style reference out of training. For each test brief, the base and tuned models get exactly the same prompt and seed. [Training illustrations and held-out briefs](data/style/)
 
 Give each output two independent yes/no marks:
 

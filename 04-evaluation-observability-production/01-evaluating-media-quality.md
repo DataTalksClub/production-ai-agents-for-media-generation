@@ -6,7 +6,13 @@ next_url: 02-fine-tune-style.md
 
 A Spot Job has drawn its first five pictures. **Would you trust an automated judge to decide whether the batch should continue?** Make your own decision under the checkpoint’s original rule, then see where the judge agreed. Score content and a new style separately. A separate set of pictures will give you a run’s quality baseline.
 
-Open the [quality notebook](code/nb-media-quality.ipynb) in JupyterLab with the course Python environment. Run it from the module's `code/` directory. The default walkthrough uses ten saved images and their recorded reviews. You can finish the original-brief evaluation locally without a GPU, a bucket or an API key.
+Open the [quality notebook](code/nb-media-quality.ipynb) in JupyterLab with the course Python environment. From the course repository root:
+
+```bash
+uv run --extra notebooks jupyter lab 04-evaluation-observability-production/code/nb-media-quality.ipynb
+```
+
+The notebook runs with the module's `code/` directory as its working directory. Its first cell prints "5 fixed pictures to label. 5 different pictures for the baseline." The default walkthrough uses ten saved images and their recorded reviews. You can finish the original-brief evaluation locally without a GPU, a bucket or an API key.
 
 ## Fix the pictures and the questions
 
