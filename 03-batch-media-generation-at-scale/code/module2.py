@@ -67,15 +67,22 @@ async def check_judge_account() -> None:
 
 
 def live_judge() -> Agent:
-    # Gemma takes a JSON schema through response_format rather than a tool call.
+    # Gemma takes a JSON schema through response_format rather than a tool call,
+    # and its chat template rejects two consecutive system messages (instructions +
+    # PromptedOutput schema), so combine both into one PromptedOutput template.
     response_format = {
         "type": "json_schema",
         "json_schema": {"name": "review", "schema": Review.model_json_schema()},
     }
+    template = (
+        f"{INSTRUCTIONS}\n\n"
+        "Always respond with a JSON object that's compatible with this schema:\n\n"
+        "{schema}\n\n"
+        "Don't include text or Markdown fencing before or after."
+    )
     return Agent(
         judge_model(),
-        output_type=PromptedOutput(Review),
-        instructions=INSTRUCTIONS,
+        output_type=PromptedOutput(Review, template=template),
         model_settings={"temperature": 0, "extra_body": {"response_format": response_format}},
     )
 

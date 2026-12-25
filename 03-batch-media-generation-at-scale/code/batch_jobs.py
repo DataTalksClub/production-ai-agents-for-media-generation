@@ -26,6 +26,7 @@ PRESET = "1gpu-16vcpu-200gb"
 DISK_SIZE = "100Gi"
 JOB_TIMEOUT = "1h"
 JOB_WAIT_SECONDS = 75 * 60
+MAX_INJECT_BYTES = 65_536
 PNG_END = bytes.fromhex("00000000 49454e44 ae426082")
 IMAGE_SIZE = (512, 512)
 
@@ -156,11 +157,29 @@ class SpotBatch:
                 f"{label} already has a different list of children. Use a new run name."
             )
         write_shard(shard, children)
-        worker_args = worker_command or (
-            f"/app/batch_inference.py --kids /inputs/kids.csv --n {len(children)} "
-            f"--step text --step illustration --out /data/{self.prefix}/{label} "
-            f"--region {self.region} --platform {PLATFORM} --preset {PRESET} --billing preemptible"
-        )
+        shard_bytes = shard.read_bytes()
+        inject_files: list[tuple[Path, str]] = []
+        if len(shard_bytes) > MAX_INJECT_BYTES:
+            # Nebius CLI caps --inject-file at 64 KiB; stage larger shards on the bucket mount.
+            input_key = f"{self.prefix}/inputs/{label}.csv"
+            self.s3.put_object(
+                Bucket=self.bucket,
+                Key=input_key,
+                Body=shard_bytes,
+                ContentType="text/csv",
+            )
+            kids_path = f"/data/{input_key}"
+        else:
+            kids_path = "/inputs/kids.csv"
+            inject_files.append((shard, kids_path))
+        if worker_command is not None:
+            worker_args = worker_command.replace("/inputs/kids.csv", kids_path)
+        else:
+            worker_args = (
+                f"/app/batch_inference.py --kids {kids_path} --n {len(children)} "
+                f"--step text --step illustration --out /data/{self.prefix}/{label} "
+                f"--region {self.region} --platform {PLATFORM} --preset {PRESET} --billing preemptible"
+            )
         # fmt: off
         request = [
             "ai", "job", "create",
@@ -176,11 +195,10 @@ class SpotBatch:
             "--disk-size", DISK_SIZE,
             "--timeout", JOB_TIMEOUT,
             "--restart-policy", "never",
-            "--inject-file", f"{shard}:/inputs/kids.csv",
             "--volume", f"{self.bucket_id}:/data:rw",
         ]
         # fmt: on
-        for local, remote in extra_files:
+        for local, remote in (*inject_files, *extra_files):
             request.extend(["--inject-file", f"{local}:{remote}"])
         if self.subnet:
             request.extend(["--subnet-id", self.subnet])
