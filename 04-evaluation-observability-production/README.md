@@ -42,8 +42,8 @@ Lesson 4.3 writes `trace_metrics.json`. Its optional live judge adds reviews for
 
 * [4.1 Evaluating Media Quality](01-evaluating-media-quality.md)
 * [4.2 Fine-Tuning for Consistent Style (Optional)](02-fine-tune-style.md)
-* [4.3 Tracing Runs with MLflow](03-tracing-mlflow.md)
-* [4.4 Production Readiness and Go/No-Go](04-production-readiness.md)
+* [4.3 Tracing Runs with MLflow](03-tracing-mlflow.md) · [Video](https://youtu.be/yv2raARlE68)
+* [4.4 Production Readiness and Go/No-Go](04-production-readiness.md) · [Video](https://youtu.be/G7vDChY0egE)
 
 ## Capstone Step
 
